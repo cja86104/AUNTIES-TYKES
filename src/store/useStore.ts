@@ -12,11 +12,14 @@ import {
 } from '../lib/persist'
 import type { SectionName } from '../lib/database.types'
 import { sanitizeWeeklySchedule, sortedBlocks } from '../lib/schedule'
+import { diffDay, problemMessage, summarizeDay, validateVisits, type VisitDraft } from '../lib/attendanceEdit'
+import { audienceGrantsNewAccess } from '../lib/documentAudience'
 import { openVisit, visitsOn } from '../lib/visits'
 import { clearViewUrls, removeDocumentFile } from '../lib/storage'
 import type {
   Announcement,
   ApprovalResult,
+  AttendanceCorrection,
   EnrollmentSubmission,
   NewChild,
   NewEnrollmentSubmission,
@@ -94,6 +97,8 @@ interface DataSlice {
    * from these: first arrival, latest departure, status.
    */
   attendanceVisits: AttendanceVisit[]
+  /** The owner's corrections to attendance times. A parent only ever receives their own children's. */
+  attendanceCorrections: AttendanceCorrection[]
   dailyLogs: DailyLog[]
   invoices: Invoice[]
   documents: DocumentRecord[]
@@ -128,6 +133,21 @@ interface DataSlice {
 
 export type LoginResult = { ok: true; user: SessionUser } | { ok: false; error: string }
 
+/** What the owner asks for when correcting one day's times. */
+export interface CorrectAttendanceInput {
+  childId: string
+  /** The day to correct, yyyy-MM-dd; today or earlier. */
+  date: string
+  /** The day's visits as they should be — the full set, not just what changed. */
+  visits: VisitDraft[]
+  /** What the day is when no visits remain: marked absent, or no record at all. */
+  whenNone: 'absent' | 'expected'
+  /** The day's note; leave undefined to keep the one on file. */
+  note?: string
+  /** Shown to the family word for word. May be empty. */
+  reason: string
+}
+
 export interface StoreState extends DataSlice {
   user: SessionUser | null
   toasts: Toast[]
@@ -160,6 +180,13 @@ export interface StoreState extends DataSlice {
    * time today: recorded times are never erased. Returns whether it was applied.
    */
   markAbsent: (childId: string, note?: string) => boolean
+  /**
+   * Owner only: corrects one day's times — edit, add or remove visits, or
+   * switch a day with none between absent and no record. Returns false (with a
+   * toast, nothing changed) when the edit is not allowed or changes nothing.
+   * Every change is kept as a correction the family can see.
+   */
+  correctAttendanceDay: (input: CorrectAttendanceInput) => boolean
 
   addDailyLog: (log: NewDailyLog) => void
   updateDailyLog: (id: string, patch: Partial<DailyLog>) => void
@@ -179,6 +206,12 @@ export interface StoreState extends DataSlice {
   toggleDocVisibility: (id: string) => void
   /** "Keep visible": pins a document to every week on the admin Documents page. */
   toggleDocPinned: (id: string) => void
+  /**
+   * Who sees a shared document: `null` = every family, else only these. Callers
+   * validate with `normalizeAudience` first. Gives newly-included families the
+   * "New" cue; changes nothing else about the document.
+   */
+  setDocumentAudience: (id: string, audience: string[] | null) => void
   acknowledgeDocument: (docId: string) => void
   /** The signed-in parent confirms they read the current version of a report's incident. */
   acknowledgeIncident: (logId: string) => void
@@ -276,6 +309,7 @@ const emptyData: DataSlice = {
   children: [],
   attendance: [],
   attendanceVisits: [],
+  attendanceCorrections: [],
   dailyLogs: [],
   invoices: [],
   documents: [],
@@ -331,6 +365,7 @@ export const useStore = create<StoreState>()((set, get) => {
       children: data.children,
       attendance: data.attendance,
       attendanceVisits: data.attendanceVisits,
+      attendanceCorrections: data.attendanceCorrections,
       dailyLogs: data.dailyLogs,
       invoices: data.invoices,
       documents: data.documents,
@@ -546,6 +581,120 @@ export const useStore = create<StoreState>()((set, get) => {
       return true
     },
 
+    correctAttendanceDay: (input) => {
+      const state = get()
+      if (state.user?.role !== 'admin') {
+        state.pushToast({ tone: 'error', title: 'Not allowed', description: 'Only the owner can correct attendance times.' })
+        return false
+      }
+      const { childId, date } = input
+      const hm = (time: string): string => time.slice(0, 5)
+      const before: VisitDraft[] = visitsOn(state.attendanceVisits, childId, date).map((visit) => ({
+        id: visit.id,
+        checkIn: hm(visit.checkIn),
+        checkOut: visit.checkOut === null ? null : hm(visit.checkOut),
+      }))
+      const after: VisitDraft[] = [...input.visits].sort((a, b) => (a.checkIn < b.checkIn ? -1 : a.checkIn > b.checkIn ? 1 : 0))
+      const record = state.attendance.find((a) => a.childId === childId && a.date === date)
+
+      const problems = validateVisits(after, before, { date, today: todayISO(), nowHHmm: nowTime() })
+      const firstProblem = problems[0]
+      if (firstProblem) {
+        state.pushToast({ tone: 'error', title: 'Times not saved', description: problemMessage(firstProblem.code) })
+        return false
+      }
+
+      const summary = summarizeDay(after, input.whenNone)
+      const drafts = diffDay({ visits: before, status: record?.status ?? null }, { visits: after, status: summary.status })
+      const noteChanged = input.note !== undefined && input.note !== (record?.note ?? '')
+      if (drafts.length === 0 && !noteChanged) {
+        state.pushToast({ tone: 'info', title: 'Nothing to change', description: 'These are the times already on file.' })
+        return false
+      }
+
+      const reason = input.reason.trim()
+      const correctedAt = nowISO()
+      const corrections: AttendanceCorrection[] = drafts.map((draft) => ({
+        ...draft,
+        id: uid('cor'),
+        childId,
+        date,
+        reason,
+        correctedAt,
+      }))
+
+      commit(
+        (s) => {
+          const others = s.attendanceVisits.filter((v) => !(v.childId === childId && v.date === date))
+          const rewritten: AttendanceVisit[] = after.map((v) => ({ id: v.id, childId, date, checkIn: v.checkIn, checkOut: v.checkOut }))
+          const exists = s.attendance.find((a) => a.childId === childId && a.date === date)
+          const attendance: AttendanceRecord[] = exists
+            ? s.attendance.map((a) =>
+                a.id === exists.id
+                  ? {
+                      ...a,
+                      checkIn: summary.checkIn,
+                      checkOut: summary.checkOut,
+                      status: summary.status,
+                      note: noteChanged ? (input.note ?? a.note) : a.note,
+                    }
+                  : a,
+              )
+            : [
+                {
+                  id: uid('att'),
+                  childId,
+                  date,
+                  checkIn: summary.checkIn,
+                  checkOut: summary.checkOut,
+                  status: summary.status,
+                  note: input.note ?? '',
+                },
+                ...s.attendance,
+              ]
+          return {
+            attendanceVisits: [...others, ...rewritten],
+            attendance,
+            attendanceCorrections: [...s.attendanceCorrections, ...corrections],
+          }
+        },
+        async () => {
+          try {
+            await persist.correctAttendanceDay({
+              childId,
+              date,
+              expected: before,
+              visits: after,
+              status: summary.status,
+              note: noteChanged ? (input.note ?? null) : null,
+              reason,
+              corrections: corrections.map((c) => ({
+                id: c.id,
+                kind: c.kind,
+                visitId: c.visitId,
+                beforeIn: c.beforeIn,
+                beforeOut: c.beforeOut,
+                afterIn: c.afterIn,
+                afterOut: c.afterOut,
+                beforeStatus: c.beforeStatus,
+                afterStatus: c.afterStatus,
+              })),
+            })
+          } catch (error) {
+            // The local edit may now disagree with the database: put the real day back.
+            await applyHydration().catch(() => undefined)
+            const message = error instanceof Error ? error.message : ''
+            throw new Error(
+              message.includes('attendance_day_changed')
+                ? 'This day changed while you were editing. Reopen it to see the latest.'
+                : message || 'Check your connection and try again.',
+            )
+          }
+        },
+      )
+      return true
+    },
+
     /* ------------------------------ daily logs ---------------------------- */
     addDailyLog: (log) =>
       commit(
@@ -648,6 +797,8 @@ export const useStore = create<StoreState>()((set, get) => {
             url: '#',
             requiresAck: false,
             pinned: false,
+            audienceFamilyIds: null,
+            audienceChangedAt: null,
             ...doc,
             id: uid('doc'),
           },
@@ -679,6 +830,29 @@ export const useStore = create<StoreState>()((set, get) => {
         (s) => ({
           documents: s.documents.map((d) => (d.id === id ? { ...d, pinned: !d.pinned } : d)),
         }),
+        (s) => {
+          const doc = s.documents.find((d) => d.id === id)
+          return doc ? persist.document(doc, authorId(s)) : Promise.resolve()
+        },
+      ),
+    setDocumentAudience: (id, audience) =>
+      commit(
+        (s) => {
+          const familyIds = s.families.map((f) => f.id)
+          return {
+            documents: s.documents.map((d) =>
+              d.id === id
+                ? {
+                    ...d,
+                    audienceFamilyIds: audience,
+                    audienceChangedAt: audienceGrantsNewAccess(d.audienceFamilyIds, audience, familyIds)
+                      ? nowISO()
+                      : d.audienceChangedAt,
+                  }
+                : d,
+            ),
+          }
+        },
         (s) => {
           const doc = s.documents.find((d) => d.id === id)
           return doc ? persist.document(doc, authorId(s)) : Promise.resolve()

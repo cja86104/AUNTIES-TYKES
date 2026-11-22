@@ -138,6 +138,20 @@ laptop too. `useUnreadCounts()` feeds the badges.
   a hole. Do not scatter family filtering into individual pages.
 - **Documents and attachments** live in the private `documents` bucket.
   Downloads use short-lived signed URLs (`src/lib/storage.ts`).
+- **Who can see a document** (migration 0027): `documents.audience_family_ids`
+  (`NULL` = every family; never an empty array; no foreign key, so a deleted
+  family fails closed). The rule lives in three places that must change
+  together: the `shared_documents` policy, the `documents_parent_read` storage
+  policy, and `canFamilySeeDocument` in `src/lib/documentAudience.ts` (used by
+  `useFamilyScope`, `unread.ts` and Ro). `parent_upload_document` refuses an
+  audience, so a parent upload is never narrowed. `audience_changed_at` is
+  stamped when an edit gives a family new access, which re-lights "New".
+- **Attendance corrections** (migration 0028): the owner may correct any
+  recorded day through `correct_attendance_day`, which writes the visits, the
+  day summary and `attendance_corrections` rows in one transaction and refuses
+  (`attendance_day_changed`) if the day changed since the editor read it.
+  Parents read only their own children's corrections (RLS joins `children` on
+  `current_family_id()`); the "New" cue uses `section_views.attendance_corrections`.
 - **No self-registration.** No route, no link, no form. A parent account exists
   only because the owner created one.
 
@@ -164,7 +178,7 @@ by environment variables. Ro works through a fixed catalog of tools
 - **Reads** run immediately on the owner's own JWT, so RLS applies.
 - **Anything that changes data or reaches a family** only *proposes*. That
   covers sends, attendance, daily logs, calendar, schedule changes, payments,
-  families, logins and enrollment decisions. The proposal is written to
+  families, logins, enrollment decisions and attendance corrections. The proposal is written to
   `ai_audit_log` and shown as a card. The write happens in `execute.ts`, and
   only after her tap through `ai/confirm.ts`. Standing rules
   (`ai_standing_rules`) are checked at send time.

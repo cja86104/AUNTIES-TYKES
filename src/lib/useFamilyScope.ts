@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useStore } from '../store/useStore'
 import { invoiceBalance, invoiceStatus } from './helpers'
+import { documentsForFamily } from './documentAudience'
 import { isEnrolled } from './schedule'
 import type { Announcement, Child, DocumentRecord, Family, Invoice, SessionUser } from '../types'
 
@@ -61,8 +62,7 @@ export function useFamilyScope(): FamilyScope {
       announcements: allAnnouncements
         .filter((a) => a.audience === 'all' || a.audience === familyId)
         .sort((a, b) => (a.date < b.date ? 1 : -1)),
-      documents: allDocuments
-        .filter((d) => d.visibleToParents || d.uploadedBy === user?.name)
+      documents: documentsForFamily(allDocuments, familyId, user?.name)
         .sort((a, b) => (a.uploadedAt < b.uploadedAt ? 1 : -1)),
     }
   }, [user, familyId, families, children, allInvoices, allAnnouncements, allDocuments])

@@ -121,7 +121,16 @@
     "exportedToastTitle": "Attendance exported",
     "exportedToastDesc": "my-attendance.csv downloaded.",
     "exportFailedTitle": "Export failed",
-    "exportFailedDesc": "Your browser blocked the download."
+    "exportFailedDesc": "Your browser blocked the download.",
+    "corrected": "Corrected",
+    "correctedOn": "Corrected {{when}}",
+    "correctionNoCheckOut": "no check-out",
+    "correctionTimeChanged": "Times changed: {{before}} → {{after}}",
+    "correctionVisitAdded": "A visit was added: {{after}}",
+    "correctionVisitRemoved": "A visit was removed: {{before}}",
+    "correctionDayChanged": "This day was changed from {{before}} to {{after}}",
+    "correctionNoRecord": "no record",
+    "correctionReason": "Reason given: “{{reason}}”"
   },
   "billing": {
     "title": "Billing",

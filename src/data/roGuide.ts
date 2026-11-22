@@ -15,7 +15,7 @@
  */
 
 /** When the guide last changed. ISO timestamp, in the past. */
-export const RO_GUIDE_UPDATED_AT = '2026-11-06T15:37:00.000Z'
+export const RO_GUIDE_UPDATED_AT = '2026-11-22T00:56:36.000Z'
 
 export interface GuideTopic {
   /** Anchor id, and the key the page uses to pick an icon. */
@@ -149,11 +149,18 @@ export const TOPICS: GuideTopic[] = [
   {
     id: 'attendance',
     title: 'Attendance',
-    intro: 'Check children in and out, or mark them absent.',
-    examples: ['Check in Ellie.', 'Sam is going home.', 'Mark Ava absent today, she has a cold.'],
+    intro: 'Check children in and out, mark them absent, or correct a time that was recorded wrong.',
+    examples: [
+      'Check in Ellie.',
+      'Sam is going home.',
+      'Mark Ava absent today, she has a cold.',
+      'Ellie was picked up at 3:30 yesterday, not 5. She was early for a doctor visit.',
+      'Add a visit for Sam last Tuesday, in at 7:15 and out at 8:45.',
+    ],
     notes: [
       'A child can come and go more than once a day. Checking them in again after they left starts a new visit and keeps the first one.',
-      'A child cannot be marked absent once they have a check-in time that day — recorded times are never erased.',
+      'Marking absent is only for a child with no check-in that day. To change a recorded time, tell Ro the time it should have been and she will show you the correction to approve.',
+      'Ro corrects times only to what you say — she will ask rather than guess. Every correction is shown to that child\'s family with before and after, and your reason if you give one.',
       'A child who was never checked in cannot be checked out. Ro will tell you instead of making up an arrival time.',
     ],
   },
@@ -311,9 +318,11 @@ export const TOPICS: GuideTopic[] = [
   {
     id: 'documents',
     title: 'Documents',
-    intro: 'Show a document to parents, or hide it from them — and keep a document on your Documents page every week.',
+    intro: 'Show a document to parents, hide it from them, choose which families can see it — and keep a document on your Documents page every week.',
     examples: [
       'Show the handbook to parents.',
+      'Share the field trip form with the Garcia and Nguyen families only.',
+      'Show the handbook to every family again.',
       'Hide the old lunch menu.',
       'Keep the handbook visible every week.',
       'Stop keeping the October menu visible.',
@@ -321,7 +330,9 @@ export const TOPICS: GuideTopic[] = [
     notes: [
       'Your Documents page starts fresh every Monday. A document kept visible stays on it every week; the rest move to the week they were added, still there under past weeks and in search.',
       'Keeping a document visible only changes your page. Families see their documents exactly as before.',
-      'Uploading and deleting documents is done on the Documents page.',
+      'When you limit a document to certain families, the card names them before you tap. Ro only uses families she has looked up, never a guess, and she will not save a document shared with no one.',
+      'A family you add sees the document marked New. Families who join later do not see a limited document unless you share it with every family.',
+      'Uploading and deleting documents is done on the Documents page, where the Who button on a shared document also lets you change its families.',
     ],
   },
   {

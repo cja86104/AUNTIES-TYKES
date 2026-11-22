@@ -24,6 +24,8 @@
 
 import type { Proposal } from './audit.js'
 import type { Incident, ScheduleBlock, WeeklySchedule } from '../../../src/types.js'
+import { diffDay, problemMessage, summarizeDay, validateVisits, type VisitDraft } from '../../../src/lib/attendanceEdit.js'
+import { audienceGrantsNewAccess, audienceLabel } from '../../../src/lib/documentAudience.js'
 import { formatDayBlocks, formatWeeklySchedule } from '../../../src/lib/schedule.js'
 import { prettyDate } from './clock.js'
 import { uid } from './ids.js'
@@ -653,6 +655,110 @@ const attendanceExecutor: Executor = {
   },
 }
 
+/** A list of visits read back out of a stored proposal, or null when it is malformed. */
+function readVisitList(value: unknown): VisitDraft[] | null {
+  if (!Array.isArray(value)) return null
+  const visits: VisitDraft[] = []
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null
+    const { id, checkIn, checkOut } = entry as Record<string, unknown>
+    if (typeof id !== 'string' || typeof checkIn !== 'string') return null
+    if (checkOut !== null && typeof checkOut !== 'string') return null
+    visits.push({ id, checkIn, checkOut })
+  }
+  return visits
+}
+
+const sameVisits = (a: readonly VisitDraft[], b: readonly VisitDraft[]): boolean => {
+  const key = (visits: readonly VisitDraft[]): string =>
+    JSON.stringify([...visits].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).map((v) => [v.id, v.checkIn, v.checkOut]))
+  return key(a) === key(b)
+}
+
+/**
+ * Corrects one day's times, the same way the console's "Edit times" does: one
+ * atomic `correct_attendance_day` call (migration 0028) that writes the visits,
+ * the day summary and the correction rows the family sees.
+ *
+ * The day is re-read here and must still match what Ro looked at when she made
+ * the proposal; if the tablet or another window changed it in between, nothing
+ * is written and she is told to ask again. The rules run a second time on the
+ * server side too, so an approved card can never save times the editor would
+ * have refused.
+ */
+const attendanceCorrectExecutor: Executor = {
+  tool: 'attendance.correct',
+  run: async (ctx, proposal) => {
+    const childId = readString(proposal.arguments, 'childId')
+    const date = readString(proposal.arguments, 'date')
+    const whenNoneRaw = readString(proposal.arguments, 'whenNone')
+    const reason = readString(proposal.arguments, 'reason') ?? ''
+    const before = readVisitList(proposal.arguments.before)
+    const after = readVisitList(proposal.arguments.after)
+    if (childId === null || date === null || before === null || after === null) {
+      return { ok: false, error: 'That correction is missing who or which day it was for' }
+    }
+    const whenNone = whenNoneRaw === 'absent' ? 'absent' : 'expected'
+
+    const day = await ctx.caller.db.from('attendance').select('status').eq('child_id', childId).eq('date', date).maybeSingle()
+    if (day.error !== null) return { ok: false, error: `Could not read that attendance record: ${day.error.message}` }
+    const visitRows = await ctx.caller.db.from('attendance_visits').select('id, check_in, check_out').eq('child_id', childId).eq('date', date)
+    if (visitRows.error !== null) return { ok: false, error: `Could not read the visits that day: ${visitRows.error.message}` }
+    const current: VisitDraft[] = visitRows.data.map((row) => ({
+      id: row.id,
+      checkIn: row.check_in.slice(0, 5),
+      checkOut: row.check_out === null ? null : row.check_out.slice(0, 5),
+    }))
+    if (!sameVisits(current, before)) {
+      return { ok: false, error: 'This day changed after I proposed that, so nothing was saved. Ask me again to see the latest times.' }
+    }
+
+    const problems = validateVisits(after, current, { date, today: ctx.today, nowHHmm: stampTime() })
+    const first = problems[0]
+    if (first !== undefined) return { ok: false, error: problemMessage(first.code) }
+
+    const summary = summarizeDay(after, whenNone)
+    const status = day.data?.status ?? null
+    const corrections = diffDay({ visits: current, status }, { visits: after, status: summary.status }).map((draft) => ({
+      id: uid('cor'),
+      kind: draft.kind,
+      visitId: draft.visitId,
+      beforeIn: draft.beforeIn,
+      beforeOut: draft.beforeOut,
+      afterIn: draft.afterIn,
+      afterOut: draft.afterOut,
+      beforeStatus: draft.beforeStatus,
+      afterStatus: draft.afterStatus,
+    }))
+    if (corrections.length === 0) return { ok: false, error: 'Those are the times already on file, so nothing was changed' }
+
+    const saved = await ctx.caller.db.rpc('correct_attendance_day', {
+      p_child_id: childId,
+      p_date: date,
+      p_expected: current,
+      p_visits: after,
+      p_status: summary.status,
+      p_note: null,
+      p_reason: reason,
+      p_corrections: corrections,
+    })
+    if (saved.error !== null) {
+      return {
+        ok: false,
+        error: saved.error.message.includes('attendance_day_changed')
+          ? 'This day changed while I was saving, so nothing was saved. Ask me again to see the latest times.'
+          : `Could not correct those times: ${saved.error.message}`,
+      }
+    }
+    const label = proposal.childLabel.length > 0 ? proposal.childLabel : 'Their'
+    return {
+      ok: true,
+      summary: `${label}'s times for ${prettyDate(date)} were corrected. Their family can see the change.`,
+      targets: corrections.map((correction) => correction.id),
+    }
+  },
+}
+
 /** Writes or updates one daily log, mirroring `addDailyLog` / `updateDailyLog`. */
 const dailyLogExecutor: Executor = {
   tool: 'dailyLog.write',
@@ -1060,7 +1166,12 @@ const leadExecutor: Executor = {
   },
 }
 
-/** Shows or hides one document, mirroring `toggleDocVisibility`. */
+/**
+ * Shows or hides one document, mirroring `toggleDocVisibility`, and when the
+ * proposal carries `audienceFamilyIds` (null = every family) sets who sees it,
+ * mirroring `setDocumentAudience`. The families are re-checked here, not
+ * trusted from the proposal: one may have been removed since she was asked.
+ */
 const documentExecutor: Executor = {
   tool: 'document.manage',
   run: async (ctx, proposal) => {
@@ -1069,9 +1180,49 @@ const documentExecutor: Executor = {
     if (documentId === null || typeof rawVisible !== 'boolean') {
       return { ok: false, error: 'That change is missing the document or what to do with it' }
     }
+
+    const changes: { visible_to_parents: boolean; audience_family_ids?: string[] | null; audience_changed_at?: string } = {
+      visible_to_parents: rawVisible,
+    }
+    let audienceNote = ''
+
+    if ('audienceFamilyIds' in proposal.arguments) {
+      const raw: unknown = proposal.arguments.audienceFamilyIds
+      let next: string[] | null
+      if (raw === null) {
+        next = null
+      } else if (Array.isArray(raw) && raw.length > 0 && (raw as unknown[]).every((id) => typeof id === 'string')) {
+        next = raw as string[]
+      } else {
+        return { ok: false, error: 'That change names no families to share the document with' }
+      }
+
+      const families = await ctx.caller.db.from('families').select('id, name')
+      if (families.error !== null) return { ok: false, error: `Could not read the families: ${families.error.message}` }
+      const names = new Map(families.data.map((family) => [family.id, family.name]))
+      if (next !== null) {
+        const gone = next.filter((id) => !names.has(id))
+        if (gone.length > 0) return { ok: false, error: 'One of those families no longer exists, so nothing was changed' }
+      }
+
+      const before = await ctx.caller.db
+        .from('documents')
+        .select('audience_family_ids')
+        .eq('id', documentId)
+        .maybeSingle()
+      if (before.error !== null) return { ok: false, error: `Could not read that document: ${before.error.message}` }
+      if (before.data === null) return { ok: false, error: 'That document no longer exists' }
+
+      changes.audience_family_ids = next
+      if (audienceGrantsNewAccess(before.data.audience_family_ids, next, [...names.keys()])) {
+        changes.audience_changed_at = new Date().toISOString()
+      }
+      audienceNote = next === null ? ' for every family' : ` for ${audienceLabel(next, names)}`
+    }
+
     const done = await ctx.caller.db
       .from('documents')
-      .update({ visible_to_parents: rawVisible })
+      .update(changes)
       .eq('id', documentId)
       .select('id, title')
     if (done.error !== null) return { ok: false, error: `Could not change that: ${done.error.message}` }
@@ -1079,7 +1230,9 @@ const documentExecutor: Executor = {
     if (row === undefined) return { ok: false, error: 'That document no longer exists' }
     return {
       ok: true,
-      summary: rawVisible ? `"${row.title}" is visible to parents now.` : `"${row.title}" is hidden from parents.`,
+      summary: rawVisible
+        ? `"${row.title}" is visible to parents now${audienceNote}.`
+        : `"${row.title}" is hidden from parents.`,
       targets: [documentId],
     }
   },
@@ -1683,6 +1836,7 @@ const executors: Executor[] = [
   deleteAnnouncementExecutor,
   deleteThreadExecutor,
   attendanceExecutor,
+  attendanceCorrectExecutor,
   dailyLogExecutor,
   calendarExecutor,
   scheduleChangeExecutor,

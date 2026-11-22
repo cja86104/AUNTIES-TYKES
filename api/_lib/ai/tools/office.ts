@@ -299,17 +299,49 @@ const leadMutate: ToolSpec = {
 
 /* ----------------------------- document.manage ---------------------------- */
 
+/**
+ * The family ids Ro passed for "selected" sharing, trimmed and de-duplicated;
+ * null when the argument is missing, not a list, or has anything but text in it.
+ */
+function readFamilyIds(args: Record<string, unknown>): string[] | null {
+  const raw = args.familyIds
+  if (!Array.isArray(raw)) return null
+  const ids: string[] = []
+  for (const entry of raw as unknown[]) {
+    if (typeof entry !== 'string' || entry.trim() === '') return null
+    if (!ids.includes(entry.trim())) ids.push(entry.trim())
+  }
+  return ids
+}
+
+const DOCUMENT_AUDIENCES = ['all', 'selected'] as const
+
 const documentManage: ToolSpec = {
   name: 'document_manage',
   tier: 'low',
   description:
-    'Show a document to parents, or hide it from them. Call document_list first ' +
-    'for the id. You cannot upload a document — that needs a file, which you do ' +
-    'not have — and you cannot delete one. Nothing happens until the owner taps.',
+    'Show a document to parents, hide it from them, or choose which families can ' +
+    'see it. Call document_list first for the id and to see who has it now. To ' +
+    'limit it, pass audience "selected" with familyIds (real family ids from ' +
+    'family_get or roster_list — never guess one); audience "all" shows it to ' +
+    'every family; leave audience out to keep who sees it as it is. An audience ' +
+    'only applies when showing it. You cannot upload a document — that needs a ' +
+    'file, which you do not have — and you cannot delete one. Nothing happens ' +
+    'until the owner taps.',
   parameters: schema(
     {
       documentId: { type: 'string', description: 'From document_list' },
       visibleToParents: { type: 'boolean', description: 'true shows it to parents, false hides it' },
+      audience: {
+        type: 'string',
+        enum: DOCUMENT_AUDIENCES,
+        description: 'all = every family, selected = only the families in familyIds. Omit to leave it as it is',
+      },
+      familyIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Required with audience "selected": the ids of the families that may see it',
+      },
     },
     ['documentId', 'visibleToParents'],
   ),
@@ -320,22 +352,62 @@ const documentManage: ToolSpec = {
     if (typeof visible !== 'boolean') {
       return { ok: false, error: 'Say whether parents should see it: true or false' }
     }
+    const audienceArg = args.audience === undefined ? null : readEnum(args, 'audience', DOCUMENT_AUDIENCES, 'all')
+    if (audienceArg !== null && !visible) {
+      return { ok: false, error: 'Who sees a document only applies when it is shown to parents' }
+    }
+
+    // `undefined` = leave who sees it alone; null = every family; a list = only those.
+    let nextAudience: string[] | null | undefined
+    let selectedNames: string[] = []
+    if (audienceArg === 'all') nextAudience = null
+    if (audienceArg === 'selected') {
+      const ids = readFamilyIds(args)
+      if (ids === null || ids.length === 0) {
+        return { ok: false, error: 'Choose at least one family: pass familyIds with real family ids' }
+      }
+      const found = await ctx.caller.db.from('families').select('id, name').in('id', ids)
+      if (found.error !== null) return dbFailure('those families', found.error)
+      const missing = ids.filter((id) => !found.data.some((row) => row.id === id))
+      if (missing.length > 0) {
+        return {
+          ok: false,
+          error: `No family has the id ${missing.join(', ')}. Look the family up with family_get or roster_list first.`,
+        }
+      }
+      nextAudience = ids
+      selectedNames = ids.flatMap((id) => {
+        const name = found.data.find((row) => row.id === id)?.name
+        return name === undefined ? [] : [name]
+      })
+    }
 
     const document = await ctx.caller.db
       .from('documents')
-      .select('id, title, visible_to_parents, requires_ack')
+      .select('id, title, visible_to_parents, requires_ack, audience_family_ids')
       .eq('id', documentId)
       .maybeSingle()
     if (document.error !== null) return dbFailure('that document', document.error)
     if (document.data === null) {
       return { ok: true, data: { changed: false, reason: 'no document has that id', documentId } }
     }
-    if (document.data.visible_to_parents === visible) {
+
+    const current = document.data.audience_family_ids
+    const sameAudience =
+      nextAudience === undefined ||
+      (nextAudience === null
+        ? current === null
+        : current !== null && current.length === nextAudience.length && nextAudience.every((id) => current.includes(id)))
+    if (document.data.visible_to_parents === visible && sameAudience) {
       return {
         ok: true,
         data: {
           changed: false,
-          reason: visible ? 'parents can already see it' : 'it is already hidden from parents',
+          reason: !visible
+            ? 'it is already hidden from parents'
+            : nextAudience === undefined
+              ? 'parents can already see it'
+              : 'it is already shared with exactly that',
           title: document.data.title,
         },
       }
@@ -345,21 +417,34 @@ const documentManage: ToolSpec = {
       { label: 'Document', value: document.data.title },
       { label: 'Becomes', value: visible ? 'Visible to parents' : 'Hidden from parents' },
     ]
+    if (visible && nextAudience !== undefined) {
+      detail.push({ label: 'Who sees it', value: nextAudience === null ? 'Every family' : selectedNames.join(', ') })
+    }
     if (visible && document.data.requires_ack) {
       // Worth surfacing: showing it starts asking families to sign it off.
       detail.push({ label: 'Note', value: 'This one asks parents to acknowledge it once they can see it.' })
     }
 
+    const payload: Record<string, unknown> = { documentId, visibleToParents: visible }
+    if (nextAudience !== undefined) payload.audienceFamilyIds = nextAudience
+
+    const changesAudienceOnly = document.data.visible_to_parents === visible
     return offer(
       ctx,
       'document.manage',
-      { documentId, visibleToParents: visible },
+      payload,
       {
         kind: 'document.manage',
-        title: visible ? 'Show a document to parents' : 'Hide a document',
-        summary: `${document.data.title} — ${visible ? 'visible to parents' : 'hidden'}`,
+        title: changesAudienceOnly
+          ? 'Change who can see a document'
+          : visible
+            ? 'Show a document to parents'
+            : 'Hide a document',
+        summary: `${document.data.title} — ${
+          !visible ? 'hidden' : nextAudience === undefined ? 'visible to parents' : nextAudience === null ? 'visible to every family' : `visible to ${selectedNames.join(', ')}`
+        }`,
         detail,
-        confirmLabel: visible ? 'Show it' : 'Hide it',
+        confirmLabel: changesAudienceOnly ? 'Change it' : visible ? 'Show it' : 'Hide it',
       },
       { targets: [documentId] },
     )

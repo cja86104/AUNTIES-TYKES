@@ -210,6 +210,8 @@ export interface DocumentBrief {
   requiresAck: boolean
   /** "Keep visible": shown on every week of the admin Documents page (0025). Admin view only. */
   keptVisible: boolean
+  /** Who sees it when it is shared with parents (0027): every family, or just these. */
+  audience: 'all' | { familyIds: string[]; familyNames: string[] }
   uploadedAt: string
 }
 

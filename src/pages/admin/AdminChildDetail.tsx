@@ -15,6 +15,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import PageTransition from '../../components/PageTransition'
+import AttendanceDayEditor, { type AttendanceDayTarget } from '../../components/AttendanceDayEditor'
 import { Card, Button, Badge, Avatar, EmptyState, PageHeader, statusTone, Modal } from '../../components/ui'
 import ChildForm, { childToForm, formToChild, validateChildForm } from '../../components/ChildForm'
 import type { ChildFormValue } from '../../components/ChildForm'
@@ -40,6 +41,7 @@ export default function AdminChildDetail() {
 
   const updateChild = useStore((s) => s.updateChild)
   const [editOpen, setEditOpen] = useState(false)
+  const [editingDay, setEditingDay] = useState<AttendanceDayTarget | null>(null)
   const [draft, setDraft] = useState<ChildFormValue | null>(null)
   const [editErrors, setEditErrors] = useState<Record<string, string>>({})
 
@@ -185,7 +187,7 @@ export default function AdminChildDetail() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[420px] text-sm">
+                <table className="w-full min-w-[480px] text-sm">
                   <thead>
                     <tr className="bg-slate-50/70 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
                       <th className="px-5 py-3">Date</th>
@@ -193,6 +195,9 @@ export default function AdminChildDetail() {
                       <th className="px-5 py-3">Out</th>
                       <th className="px-5 py-3">Status</th>
                       <th className="px-5 py-3">Note</th>
+                      <th className="px-5 py-3">
+                        <span className="sr-only">Edit</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -216,6 +221,16 @@ export default function AdminChildDetail() {
                           <Badge tone={statusTone(r.status)}>{r.status}</Badge>
                         </td>
                         <td className="px-5 py-3 text-slate-500">{r.note || '—'}</td>
+                        <td className="px-5 py-3 text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Edit times for ${fmtDate(r.date)}`}
+                            onClick={() => setEditingDay({ childId: r.childId, date: r.date })}
+                          >
+                            <Pencil size={14} /> Edit
+                          </Button>
+                        </td>
                       </tr>
                       )
                     })}
@@ -334,6 +349,14 @@ export default function AdminChildDetail() {
       >
         {draft && <ChildForm value={draft} onChange={setDraft} errors={editErrors} />}
       </Modal>
+
+      {editingDay && (
+        <AttendanceDayEditor
+          key={`${editingDay.childId}-${editingDay.date}`}
+          target={editingDay}
+          onClose={() => setEditingDay(null)}
+        />
+      )}
     </PageTransition>
   )
 }

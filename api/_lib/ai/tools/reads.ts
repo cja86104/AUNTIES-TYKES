@@ -71,7 +71,7 @@ const INVOICE_COLUMNS = 'id, family_id, period, issued_at, due_date, amount, mem
 const PAYMENT_COLUMNS = 'invoice_id, date, amount, method, ref'
 const THREAD_COLUMNS = 'id, family_id, subject, updated_at'
 const MESSAGE_COLUMNS = 'thread_id, from_role, author_name, at, body'
-const DOCUMENT_COLUMNS = 'id, title, category, visible_to_parents, requires_ack, pinned, uploaded_at'
+const DOCUMENT_COLUMNS = 'id, title, category, visible_to_parents, requires_ack, pinned, audience_family_ids, uploaded_at'
 const ANNOUNCEMENT_COLUMNS = 'id, title, body, audience_family_id, date, attachment_file_name'
 // prettier-ignore
 const ENROLLMENT_COLUMNS = 'id, submitted_at, status, family_name, primary_contact, relation, email, phone, address, secondary, emergency, children, notes, acknowledged_handbook'
@@ -988,8 +988,9 @@ const documentList: ToolSpec = {
   name: 'document_list',
   tier: 'read',
   description:
-    'Documents shared with families, and how many families have acknowledged ' +
-    'each one that requires it.',
+    'Documents shared with families, which families can see each one (every ' +
+    'family or only some), and how many families have acknowledged each one that ' +
+    'requires it.',
   parameters: schema({ requiresAckOnly: { type: 'boolean' } }),
   execute: async (args, ctx): Promise<ToolOutcome> => {
     const requiresAckOnly = readBoolean(args, 'requiresAckOnly', false)
@@ -1014,6 +1015,15 @@ const documentList: ToolSpec = {
       ackCounts.set(row.document_id, (ackCounts.get(row.document_id) ?? 0) + 1)
     }
 
+    // Names for the families a document is limited to, so Ro can say who has it.
+    const limitedTo = new Set(documents.data.flatMap((row) => row.audience_family_ids ?? []))
+    const familyNames = new Map<string, string>()
+    if (limitedTo.size > 0) {
+      const named = await ctx.caller.db.from('families').select('id, name').in('id', [...limitedTo])
+      if (named.error !== null) return dbFailure('families', named.error)
+      for (const row of named.data) familyNames.set(row.id, row.name)
+    }
+
     const list = documents.data.map((row) => {
       const brief: DocumentBrief & { acknowledgedBy: number } = {
         id: row.id,
@@ -1022,6 +1032,16 @@ const documentList: ToolSpec = {
         visibleToParents: row.visible_to_parents,
         requiresAck: row.requires_ack,
         keptVisible: row.pinned,
+        audience:
+          row.audience_family_ids === null
+            ? 'all'
+            : {
+                familyIds: row.audience_family_ids.filter((id) => familyNames.has(id)),
+                familyNames: row.audience_family_ids.flatMap((id) => {
+                  const name = familyNames.get(id)
+                  return name === undefined ? [] : [name]
+                }),
+              },
         uploadedAt: row.uploaded_at,
         acknowledgedBy: ackCounts.get(row.id) ?? 0,
       }

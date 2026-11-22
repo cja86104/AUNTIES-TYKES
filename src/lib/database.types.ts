@@ -28,7 +28,14 @@ export type AttendanceStatusDb = 'present' | 'absent' | 'expected' | 'checked-ou
 export type DocumentCategoryDb = 'Handbooks' | 'Policies' | 'Forms' | 'Menus' | 'Calendars'
 export type EnrollmentStatusDb = 'pending' | 'approved' | 'declined'
 /** Sections that carry a "new since you last looked" marker. */
-export type SectionName = 'documents' | 'messages' | 'daily_reports' | 'inquiries' | 'schedule_changes' | 'ro_guide'
+export type SectionName =
+  | 'documents'
+  | 'messages'
+  | 'daily_reports'
+  | 'inquiries'
+  | 'schedule_changes'
+  | 'ro_guide'
+  | 'attendance_corrections'
 export type CalendarEventKindDb =
   | 'closure'
   | 'early_close'
@@ -133,6 +140,38 @@ export type AttendanceVisitRow = {
   created_at: string
 }
 
+/** Migration 0028. One correction the owner made to a day's times; parents read their own children's. */
+export type AttendanceCorrectionRow = {
+  id: string
+  child_id: string
+  date: string
+  kind: 'time_changed' | 'visit_added' | 'visit_removed' | 'status_changed'
+  visit_id: string | null
+  before_in: string | null
+  before_out: string | null
+  after_in: string | null
+  after_out: string | null
+  before_status: AttendanceStatusDb | null
+  after_status: AttendanceStatusDb | null
+  reason: string
+  corrected_at: string
+  corrected_by_id: string | null
+}
+
+/** The shapes `correct_attendance_day` (0028) takes as jsonb. */
+export type CorrectionVisitJson = { id: string; checkIn: string; checkOut: string | null }
+export type CorrectionEntryJson = {
+  id: string
+  kind: AttendanceCorrectionRow['kind']
+  visitId: string | null
+  beforeIn: string | null
+  beforeOut: string | null
+  afterIn: string | null
+  afterOut: string | null
+  beforeStatus: AttendanceStatusDb | null
+  afterStatus: AttendanceStatusDb | null
+}
+
 export type DailyLogRow = {
   id: string
   child_id: string
@@ -195,6 +234,10 @@ export type DocumentRow = {
   requires_ack: boolean
   /** Admin view only (0025): stays on every week's Documents page. */
   pinned: boolean
+  /** 0027: NULL = every family; otherwise only these families (never empty). */
+  audience_family_ids: string[] | null
+  /** 0027: stamped when an edit gives a family new access, so it shows as New. */
+  audience_changed_at: string | null
   uploaded_by: string
   uploaded_by_id: string | null
   uploaded_at: string
@@ -419,6 +462,7 @@ export type Database = {
       children: Table<ChildRow, 'family_id' | 'name' | 'dob' | 'age_group'>
       attendance: Table<AttendanceRow, 'child_id' | 'date'>
       attendance_visits: Table<AttendanceVisitRow, 'id' | 'child_id' | 'date' | 'check_in'>
+      attendance_corrections: Table<AttendanceCorrectionRow, 'id' | 'child_id' | 'date' | 'kind'>
       child_schedule_changes: Table<ChildScheduleChangeRow, 'id' | 'child_id' | 'date'>
       child_schedule_plans: Table<ChildSchedulePlanRow, 'id' | 'child_id' | 'starts_on' | 'schedule'>
       daily_logs: Table<DailyLogRow, 'child_id' | 'date'>
@@ -453,6 +497,20 @@ export type Database = {
       schedule_has_days: { Args: { schedule: WeeklySchedule }; Returns: boolean }
       /** Migration 0021. Owner only. Folds started plans into children.schedule; returns children updated. */
       promote_due_schedule_plans: { Args: { today: string }; Returns: number }
+      /** Migration 0028. Owner only. Writes a day's visits, summary and correction rows in one transaction. */
+      correct_attendance_day: {
+        Args: {
+          p_child_id: string
+          p_date: string
+          p_expected: CorrectionVisitJson[]
+          p_visits: CorrectionVisitJson[]
+          p_status: AttendanceStatusDb
+          p_note: string | null
+          p_reason: string
+          p_corrections: CorrectionEntryJson[]
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       user_role: UserRoleDb

@@ -15,6 +15,7 @@ import {
 import FileUploader from '../../components/FileUploader'
 import { useStore } from '../../store/useStore'
 import { useFamilyScope } from '../../lib/useFamilyScope'
+import { documentNewAt } from '../../lib/documentAudience'
 import { bytes, fmtDate } from '../../lib/helpers'
 import { downloadDocument } from '../../lib/storage'
 import { useSectionSeen } from '../../lib/unread'
@@ -180,7 +181,7 @@ export default function ParentDocuments() {
                       </p>
                     </div>
 
-                    {!mine && seen.isNew(d.uploadedAt) && <Badge tone="violet">{t('common.new')}</Badge>}
+                    {!mine && seen.isNew(documentNewAt(d)) && <Badge tone="violet">{t('common.new')}</Badge>}
                     {d.requiresAck &&
                       (acked ? (
                         <Badge tone="green">

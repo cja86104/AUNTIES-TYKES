@@ -12,6 +12,7 @@
  */
 import type {
   Announcement,
+  AttendanceCorrection,
   AttendanceRecord,
   AttendanceVisit,
   CalendarEvent,
@@ -34,6 +35,7 @@ import type {
 } from '../types'
 import type {
   AnnouncementRow,
+  AttendanceCorrectionRow,
   AttendanceRow,
   AttendanceVisitRow,
   CalendarEventRow,
@@ -120,6 +122,26 @@ export function toAttendance(row: AttendanceRow): AttendanceRecord {
     checkOut: row.check_out,
     status: row.status,
     note: row.note,
+  }
+}
+
+const hm = (time: string | null): string | null => (time === null ? null : time.slice(0, 5))
+
+export function toAttendanceCorrection(row: AttendanceCorrectionRow): AttendanceCorrection {
+  return {
+    id: row.id,
+    childId: row.child_id,
+    date: row.date,
+    kind: row.kind,
+    visitId: row.visit_id,
+    beforeIn: hm(row.before_in),
+    beforeOut: hm(row.before_out),
+    afterIn: hm(row.after_in),
+    afterOut: hm(row.after_out),
+    beforeStatus: row.before_status,
+    afterStatus: row.after_status,
+    reason: row.reason,
+    correctedAt: row.corrected_at,
   }
 }
 
@@ -218,6 +240,8 @@ export function toDocument(row: DocumentRow): DocumentRecord {
     url: row.url,
     requiresAck: row.requires_ack,
     pinned: row.pinned,
+    audienceFamilyIds: row.audience_family_ids,
+    audienceChangedAt: row.audience_changed_at,
   }
 }
 
@@ -487,6 +511,8 @@ export function fromDocument(doc: DocumentRecord, uploadedById: string | null): 
     visible_to_parents: doc.visibleToParents,
     requires_ack: doc.requiresAck,
     pinned: doc.pinned,
+    audience_family_ids: doc.audienceFamilyIds,
+    audience_changed_at: doc.audienceChangedAt,
     uploaded_by: doc.uploadedBy,
     uploaded_by_id: uploadedById,
   }

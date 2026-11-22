@@ -1,3 +1,5 @@
+import type { CorrectionKind } from './lib/attendanceEdit'
+
 /**
  * Shared domain types for the Aunties Tykes app.
  *
@@ -192,6 +194,29 @@ export interface AttendanceVisit {
   checkOut: string | null
 }
 
+/**
+ * One change the owner made to a day's times, kept so the family can see it
+ * (migration 0028). Times are 24h `HH:mm`.
+ */
+export interface AttendanceCorrection {
+  id: string
+  childId: string
+  /** The day that was corrected, yyyy-MM-dd */
+  date: string
+  kind: CorrectionKind
+  visitId: string | null
+  beforeIn: string | null
+  beforeOut: string | null
+  afterIn: string | null
+  afterOut: string | null
+  beforeStatus: AttendanceStatus | null
+  afterStatus: AttendanceStatus | null
+  /** The owner's note, shown to parents word for word. May be empty. */
+  reason: string
+  /** ISO timestamp */
+  correctedAt: string
+}
+
 /* ------------------------------- daily logs ------------------------------- */
 
 export interface LogPhoto {
@@ -328,6 +353,13 @@ export interface DocumentRecord {
    * only the week it was added. Admin view only — parents' access is unchanged.
    */
   pinned: boolean
+  /**
+   * Which families can see a document that is shared with parents. `null` =
+   * every family. Never an empty array. See src/lib/documentAudience.ts.
+   */
+  audienceFamilyIds: string[] | null
+  /** When an edit last gave a family new access; the "New" cue uses it. */
+  audienceChangedAt: string | null
 }
 
 /** Metadata handed back by FileUploader once a file is stored. */

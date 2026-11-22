@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { CalendarDays, ClipboardCheck, UserX, Clock, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import PageTransition from '../../components/PageTransition'
+import AttendanceCorrectionNotes from '../../components/AttendanceCorrectionNotes'
 import {
   Avatar,
   Badge,
@@ -19,6 +20,8 @@ import { useStore } from '../../store/useStore'
 import { useFamilyScope } from '../../lib/useFamilyScope'
 import { fmtDate, fmtTime } from '../../lib/helpers'
 import { visitMinutes, visitsOn } from '../../lib/visits'
+import { correctionsFor } from '../../lib/correctionNotices'
+import { useSectionSeen } from '../../lib/unread'
 import type { AttendanceRecord } from '../../types'
 
 /** Minutes between an HH:mm check-in and check-out, or null when incomplete. */
@@ -42,6 +45,9 @@ export default function ParentAttendance() {
   const { kids } = useFamilyScope()
   const attendance = useStore((s) => s.attendance)
   const attendanceVisits = useStore((s) => s.attendanceVisits)
+  const attendanceCorrections = useStore((s) => s.attendanceCorrections)
+  // Opening Attendance clears the "corrected" badge; the pills stay for this visit.
+  const seen = useSectionSeen('attendance_corrections')
   const pushToast = useStore((s) => s.pushToast)
 
   const [childFilter, setChildFilter] = useState('all')
@@ -49,6 +55,7 @@ export default function ParentAttendance() {
   const [toDate, setToDate] = useState('')
 
   const kidIds = useMemo(() => kids.map((k) => k.id), [kids])
+  const ourCorrections = useMemo(() => correctionsFor(attendanceCorrections, new Set(kidIds)), [attendanceCorrections, kidIds])
   const childName = (id: string) => kids.find((k) => k.id === id)?.name ?? 'Child'
 
   const rows = useMemo(
@@ -243,6 +250,10 @@ export default function ParentAttendance() {
                       <td className="px-5 py-3.5">
                         <Badge tone={statusTone(r.status)}>{t(`status.${r.status}`)}</Badge>
                         {r.note && <p className="mt-0.5 text-xs italic text-slate-400">{r.note}</p>}
+                        <AttendanceCorrectionNotes
+                          corrections={ourCorrections.filter((c) => c.childId === r.childId && c.date === r.date)}
+                          isNew={seen.isNew}
+                        />
                       </td>
                     </motion.tr>
                   )

@@ -13,8 +13,10 @@ import {
   CalendarX2,
   Clock,
   HelpCircle,
+  Pencil,
 } from 'lucide-react'
 import PageTransition from '../../components/PageTransition'
+import AttendanceDayEditor, { type AttendanceDayTarget } from '../../components/AttendanceDayEditor'
 import { Card, Button, Badge, Avatar, Input, PageHeader, StatCard, EmptyState } from '../../components/ui'
 import { useStore } from '../../store/useStore'
 import { cx, fmtDate, fmtTime, todayISO, ageLabel } from '../../lib/helpers'
@@ -40,6 +42,7 @@ export default function AdminAttendance() {
   const today = todayISO()
   const [date, setDate] = useState(today)
   const [showNotToday, setShowNotToday] = useState(false)
+  const [editing, setEditing] = useState<AttendanceDayTarget | null>(null)
   const isToday = date === today
 
   // Who is expected comes from the real schedules (src/lib/schedule.ts), the
@@ -130,6 +133,20 @@ export default function AdminAttendance() {
                   .join(', ')}
               </p>
             )}
+            {/* A past day with a visit that never got a check-out: say so, and jump to fixing it. */}
+            {!isToday &&
+              visits
+                .filter((v) => v.checkOut === null)
+                .map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setEditing({ childId: child.id, date, focusVisitId: v.id })}
+                    className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100"
+                  >
+                    <Clock size={12} /> No check-out for {fmtTime(v.checkIn)} — add one
+                  </button>
+                ))}
             {record?.note && <p className="mt-0.5 truncate text-xs italic text-slate-400">{record.note}</p>}
           </div>
 
@@ -149,7 +166,15 @@ export default function AdminAttendance() {
           <ConsoleRosterBadge row={row} group={group} />
         </div>
 
-        <div className="flex shrink-0 basis-full gap-1.5 sm:basis-auto">
+        <div className="flex shrink-0 basis-full flex-wrap gap-1.5 sm:basis-auto">
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Edit ${first}'s times for ${fmtDate(date, 'MMM d')}`}
+            onClick={() => setEditing({ childId: child.id, date })}
+          >
+            <Pencil size={14} /> Edit times
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -178,8 +203,8 @@ export default function AdminAttendance() {
                 size="sm"
                 variant="ghost"
                 aria-label={`Mark ${first} absent`}
-                // Recorded times are never erased, so absent is off once they have checked in.
-                title={record?.checkIn ? `${first} already checked in today` : undefined}
+                // The quick button never erases times; to clear a day with times, use Edit times.
+                title={record?.checkIn ? `${first} already checked in today — use Edit times to change the day` : undefined}
                 disabled={!isToday || status === 'absent' || Boolean(record?.checkIn)}
                 onClick={() => {
                   if (markAbsent(child.id)) pushToast({ tone: 'info', title: `${first} marked absent` })
@@ -200,7 +225,7 @@ export default function AdminAttendance() {
     <PageTransition>
       <PageHeader
         title="Attendance"
-        description="Check children in and out, mark absences, and review any day in the log."
+        description="Check children in and out, mark absences, and review or correct any day in the log."
         actions={
           <>
             <div className="relative">
@@ -239,7 +264,8 @@ export default function AdminAttendance() {
           <Info size={18} className="mt-0.5 shrink-0" />
           <p>
             You are viewing <strong className="font-semibold">{fmtDate(date, 'EEEE, MMMM d')}</strong>. Check-in and
-            check-out only apply to today — switch back to {fmtDate(today, 'MMM d')} to make changes.
+            check-out only apply to today — switch back to {fmtDate(today, 'MMM d')} for those. To fix a time on this
+            day, use <strong className="font-semibold">Edit times</strong>; the family is shown every correction.
           </p>
         </div>
       )}
@@ -338,6 +364,10 @@ export default function AdminAttendance() {
             </ul>
           )}
         </Card>
+      )}
+
+      {editing && (
+        <AttendanceDayEditor key={`${editing.childId}-${editing.date}`} target={editing} onClose={() => setEditing(null)} />
       )}
     </PageTransition>
   )

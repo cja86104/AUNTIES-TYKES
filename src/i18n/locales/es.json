@@ -121,7 +121,16 @@
     "exportedToastTitle": "Asistencia exportada",
     "exportedToastDesc": "Se descargó my-attendance.csv.",
     "exportFailedTitle": "Error al exportar",
-    "exportFailedDesc": "Tu navegador bloqueó la descarga."
+    "exportFailedDesc": "Tu navegador bloqueó la descarga.",
+    "corrected": "Corregido",
+    "correctedOn": "Corregido el {{when}}",
+    "correctionNoCheckOut": "sin hora de salida",
+    "correctionTimeChanged": "Horas cambiadas: {{before}} → {{after}}",
+    "correctionVisitAdded": "Se agregó una visita: {{after}}",
+    "correctionVisitRemoved": "Se eliminó una visita: {{before}}",
+    "correctionDayChanged": "Este día se cambió de {{before}} a {{after}}",
+    "correctionNoRecord": "sin registro",
+    "correctionReason": "Motivo indicado: «{{reason}}»"
   },
   "billing": {
     "title": "Facturación",

@@ -42,12 +42,15 @@ import {
   toThread,
   toWaitlistProspect,
   toAttendance,
+  toAttendanceCorrection,
   toAttendanceVisit,
   toDailyLog,
   toIncidentAck,
 } from './db'
+import type { CorrectionEntryJson, CorrectionVisitJson } from './database.types'
 import type {
   Announcement,
+  AttendanceCorrection,
   AttendanceRecord,
   AttendanceVisit,
   CalendarEvent,
@@ -81,6 +84,7 @@ export interface HydratedData {
   attendance: AttendanceRecord[]
   /** One row per arrival/departure (migration 0020). A parent only receives their own children's (RLS). */
   attendanceVisits: AttendanceVisit[]
+  attendanceCorrections: AttendanceCorrection[]
   dailyLogs: DailyLog[]
   invoices: Invoice[]
   documents: DocumentRecord[]
@@ -171,6 +175,7 @@ export async function hydrateAll(): Promise<HydratedData> {
     children,
     attendance,
     attendanceVisits,
+    attendanceCorrections,
     dailyLogs,
     invoices,
     payments,
@@ -194,6 +199,7 @@ export async function hydrateAll(): Promise<HydratedData> {
     run(supabase.from('children').select('*')),
     run(supabase.from('attendance').select('*')),
     run(supabase.from('attendance_visits').select('*')),
+    run(supabase.from('attendance_corrections').select('*').order('corrected_at', { ascending: true })),
     run(supabase.from('daily_logs').select('*')),
     run(supabase.from('invoices').select('*')),
     run(supabase.from('payments').select('*')),
@@ -225,6 +231,7 @@ export async function hydrateAll(): Promise<HydratedData> {
     children: children.map(toChild),
     attendance: attendance.map(toAttendance),
     attendanceVisits: attendanceVisits.map(toAttendanceVisit),
+    attendanceCorrections: attendanceCorrections.map(toAttendanceCorrection),
     dailyLogs: dailyLogs.map(toDailyLog),
     invoices: invoices.map((i) => toInvoice(i, paymentsByInvoice.get(i.id) ?? [])),
     documents: documents.map(toDocument),
@@ -341,6 +348,33 @@ export const persist = {
   /** One arrival/departure. Upserted by id: closing a visit rewrites its own row only. */
   attendanceVisit: (visit: AttendanceVisit) =>
     run(supabase.from('attendance_visits').upsert(fromAttendanceVisit(visit)).select()),
+
+  /**
+   * Correct one day's times in a single transaction (migration 0028). The
+   * database refuses it if the day changed since `expected` was read.
+   */
+  correctAttendanceDay: async (args: {
+    childId: string
+    date: string
+    expected: CorrectionVisitJson[]
+    visits: CorrectionVisitJson[]
+    status: AttendanceRecord['status']
+    note: string | null
+    reason: string
+    corrections: CorrectionEntryJson[]
+  }): Promise<void> => {
+    const { error } = await supabase.rpc('correct_attendance_day', {
+      p_child_id: args.childId,
+      p_date: args.date,
+      p_expected: args.expected,
+      p_visits: args.visits,
+      p_status: args.status,
+      p_note: args.note,
+      p_reason: args.reason,
+      p_corrections: args.corrections,
+    })
+    if (error) throw new SupabaseError(error.message)
+  },
 
   dailyLog: (log: DailyLog, authorId: string | null) =>
     run(supabase.from('daily_logs').upsert(fromDailyLog(log, authorId)).select()),

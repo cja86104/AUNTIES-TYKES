@@ -13,6 +13,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import type { SectionName } from './database.types'
+import { correctionsFor, newAttendanceCorrections } from './correctionNotices'
+import { documentNewAt, documentsForFamily } from './documentAudience'
 import { todayISO } from './helpers'
 import { RO_GUIDE_UPDATED_AT } from '../data/roGuide'
 import type {
@@ -81,7 +83,7 @@ export function newDocuments(
   seenAt: string | undefined,
   ownName: string | undefined,
 ): DocumentRecord[] {
-  return documents.filter((d) => d.uploadedBy !== ownName && newerThan(d.uploadedAt, seenAt))
+  return documents.filter((d) => d.uploadedBy !== ownName && newerThan(documentNewAt(d), seenAt))
 }
 
 /** Threads carrying a message from the other side since you last looked. */
@@ -193,6 +195,12 @@ export interface UnreadCounts {
    */
   calendar: number
   /**
+   * Parent only: days on which the owner corrected one of their children's
+   * attendance times since they last opened Attendance (or a child's page),
+   * counted per child per day. Always 0 for the owner, who makes them.
+   */
+  attendance: number
+  /**
    * Owner only: 1 while the Ro Guide has changed since she last opened it
    * (RO_GUIDE_UPDATED_AT in src/data/roGuide.ts), else 0. Shown as a "New" pill
    * rather than a number. Always 0 for a parent, who has no Ro.
@@ -221,8 +229,11 @@ export function useUnreadCounts(): UnreadCounts {
   const leads = useStore((s) => s.leads)
   const scheduleChanges = useStore((s) => s.scheduleChanges)
   const schedulePlans = useStore((s) => s.schedulePlans)
+  const attendanceCorrections = useStore((s) => s.attendanceCorrections)
 
-  if (!user) return { documents: 0, messages: 0, enrollments: 0, dailyReports: 0, inquiries: 0, calendar: 0, roGuide: 0 }
+  if (!user) {
+    return { documents: 0, messages: 0, enrollments: 0, dailyReports: 0, inquiries: 0, calendar: 0, attendance: 0, roGuide: 0 }
+  }
 
   const docsSeen = sectionViews.documents
   const msgsSeen = sectionViews.messages
@@ -235,12 +246,13 @@ export function useUnreadCounts(): UnreadCounts {
       dailyReports: newIncidentAcks(incidentAcks, sectionViews.daily_reports).length,
       inquiries: newLeads(leads, sectionViews.inquiries).length,
       calendar: 0,
+      attendance: 0,
       roGuide: newerThan(RO_GUIDE_UPDATED_AT, sectionViews.ro_guide) ? 1 : 0,
     }
   }
 
   const familyId = user.familyId ?? ''
-  const mine = documents.filter((d) => d.visibleToParents || d.uploadedBy === user.name)
+  const mine = documentsForFamily(documents, familyId, user.name)
   const ours = threads.filter((t) => t.familyId === familyId)
   const forUs = announcements.filter((a) => a.audience === 'all' || a.audience === familyId)
   const kidIds = new Set(children.filter((c) => c.familyId === familyId).map((c) => c.id))
@@ -267,6 +279,11 @@ export function useUnreadCounts(): UnreadCounts {
         sectionViews.schedule_changes,
         todayISO(),
       ).length,
+    attendance: new Set(
+      newAttendanceCorrections(correctionsFor(attendanceCorrections, kidIds), sectionViews.attendance_corrections).map(
+        (c) => `${c.childId}|${c.date}`,
+      ),
+    ).size,
     roGuide: 0,
   }
 }

@@ -123,8 +123,19 @@ schema/domain mismatch at build time rather than at runtime against live data.
   close trims the blocks. Never work out who is expected anywhere else. Its
   validation mirrors the check functions in migration 0020.
 - `attendance_visits` holds every arrival and departure (split days);
-  `attendance` stays the day summary. Marking absent is refused once times are
-  recorded.
+  `attendance` stays the day summary. The quick **Absent** button and Ro's
+  `attendance_set` still refuse once times are recorded.
+- **Recorded times are never erased *silently*** (rule changed 2026-11-21 at
+  Chris's approval, at the owner's request). The owner may correct any day up
+  to today: edit either time, add or remove a visit, or clear a day to absent /
+  no record. Every such change goes through ONE function,
+  `correct_attendance_day` (migration 0028; atomic, with an expected-state
+  guard), shared by the console editor (`AttendanceDayEditor`, the pure rules in
+  `src/lib/attendanceEdit.ts`) and Ro's `attendance_correct`. It writes an
+  `attendance_corrections` row per change (before and after, the owner's
+  reason, who and when). Parents read their own children's corrections with a
+  "Corrected" pill, a nav badge and the before → after sentence
+  (`src/lib/correctionNotices.ts`). Never change a recorded time any other way.
 - Eastern time only: `DAYCARE_TIME_ZONE` in `src/lib/helpers.ts`, and
   `todayInZone()` on the server.
 - Invoice prefill bills each enrolled child at the family's own weekly rate

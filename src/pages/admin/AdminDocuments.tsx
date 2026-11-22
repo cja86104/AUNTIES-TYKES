@@ -27,11 +27,14 @@ import {
   Select,
   StatCard,
 } from '../../components/ui'
+import FamilyAudiencePicker, { type AudienceChoice } from '../../components/FamilyAudiencePicker'
 import FileUploader from '../../components/FileUploader'
 import WeekPicker from '../../components/WeekPicker'
 import { useStore } from '../../store/useStore'
 import { DAYCARE_TIME_ZONE, bytes, fmtDate, todayISO, weekLabel } from '../../lib/helpers'
 import { weekOf, weekStartOf, weeksWithItems } from '../../lib/weeks'
+import { audienceLabel, normalizeAudience } from '../../lib/documentAudience'
+import { isEnrolled } from '../../lib/schedule'
 import { downloadDocument, removeDocumentFile } from '../../lib/storage'
 import { useSectionSeen } from '../../lib/unread'
 import type { DocumentRecord, UploadedFileMeta } from '../../types'
@@ -42,6 +45,9 @@ export default function AdminDocuments() {
   const deleteDocument = useStore((s) => s.deleteDocument)
   const toggleDocVisibility = useStore((s) => s.toggleDocVisibility)
   const toggleDocPinned = useStore((s) => s.toggleDocPinned)
+  const setDocumentAudience = useStore((s) => s.setDocumentAudience)
+  const families = useStore((s) => s.families)
+  const children = useStore((s) => s.children)
   const pushToast = useStore((s) => s.pushToast)
   const user = useStore((s) => s.user)
   const users = useStore((s) => s.users)
@@ -55,6 +61,24 @@ export default function AdminDocuments() {
   const [uploadVisible, setUploadVisible] = useState(true)
   const [uploadRequiresAck, setUploadRequiresAck] = useState(false)
   const [uploadPinned, setUploadPinned] = useState(false)
+  const [uploadAudience, setUploadAudience] = useState<AudienceChoice>({ mode: 'all', selected: [] })
+  /** The document whose audience is being changed, and the choice so far. */
+  const [audienceEdit, setAudienceEdit] = useState<{ doc: DocumentRecord; choice: AudienceChoice } | null>(null)
+
+  const familyOptions = useMemo(
+    () =>
+      families.map((f) => ({
+        id: f.id,
+        name: f.name,
+        enrolled: children.some((c) => c.familyId === f.id && isEnrolled(c.status)),
+      })),
+    [families, children],
+  )
+  const familyIds = useMemo(() => families.map((f) => f.id), [families])
+  const familyNames = useMemo(() => new Map(families.map((f) => [f.id, f.name])), [families])
+  const uploadCheck = normalizeAudience(uploadAudience.mode, uploadAudience.selected, familyIds)
+  /** Sharing with "chosen families" but choosing none. The file is not offered until she picks someone. */
+  const uploadNeedsFamilies = uploadVisible && !uploadCheck.ok
 
   /**
    * The page starts fresh every Monday on the admin side only: it opens on
@@ -103,26 +127,65 @@ export default function AdminDocuments() {
   const scopeLabel = searching ? 'Search results' : weekLabel(week, thisWeek)
 
   const onUploaded = (meta: UploadedFileMeta) => {
+    // The panel below holds the uploader while no family is chosen. If a file
+    // still lands in that state it is saved staff-only: nothing is shown to a
+    // family she did not pick.
+    const shareable = uploadVisible && uploadCheck.ok
     addDocument({
       title: meta.title,
       fileName: meta.fileName,
       size: meta.size,
       storagePath: meta.storagePath,
-      visibleToParents: uploadVisible,
+      visibleToParents: shareable,
+      audienceFamilyIds: shareable ? uploadCheck.value : null,
       requiresAck: uploadRequiresAck,
       pinned: uploadPinned,
     })
     // A new upload belongs to this week; bring her back to it to see it land.
     setWeek(thisWeek)
     setQuery('')
+    if (uploadVisible && !uploadCheck.ok) {
+      pushToast({
+        tone: 'error',
+        title: 'Saved as staff only',
+        description: `${meta.title} was added, but no family was chosen. Use Who on it to share it.`,
+      })
+      return
+    }
     pushToast({
       title: 'Document added',
-      description: `${meta.title} was added${uploadVisible ? ' and shared with parents.' : ' (staff only).'}`,
+      description: `${meta.title} was added${
+        uploadVisible
+          ? ` and shared with ${uploadCheck.ok && uploadCheck.value !== null ? audienceLabel(uploadCheck.value, familyNames) : 'all families'}.`
+          : ' (staff only).'
+      }`,
     })
   }
 
   const onUploadError = (message: string) => {
     pushToast({ tone: 'error', title: 'That file was not uploaded', description: message })
+  }
+
+  const openAudienceEditor = (doc: DocumentRecord) => {
+    const current = doc.audienceFamilyIds
+    setAudienceEdit({
+      doc,
+      choice: current === null ? { mode: 'all', selected: [] } : { mode: 'some', selected: [...current] },
+    })
+  }
+
+  const editCheck = audienceEdit
+    ? normalizeAudience(audienceEdit.choice.mode, audienceEdit.choice.selected, familyIds)
+    : null
+
+  const saveAudience = () => {
+    if (!audienceEdit || !editCheck?.ok) return
+    setDocumentAudience(audienceEdit.doc.id, editCheck.value)
+    pushToast({
+      title: 'Who can see it was updated',
+      description: `${audienceEdit.doc.title} is now shared with ${editCheck.value === null ? 'all families' : audienceLabel(editCheck.value, familyNames)}.`,
+    })
+    setAudienceEdit(null)
   }
 
   const doDelete = () => {
@@ -237,7 +300,7 @@ export default function AdminDocuments() {
                 </Badge>
               )}
               <Badge tone={d.visibleToParents ? 'green' : 'neutral'}>
-                {d.visibleToParents ? 'Parents' : 'Staff only'}
+                {d.visibleToParents ? audienceLabel(d.audienceFamilyIds, familyNames) : 'Staff only'}
               </Badge>
             </div>
 
@@ -257,6 +320,16 @@ export default function AdminDocuments() {
                 {d.visibleToParents ? <EyeOff size={14} /> : <Eye size={14} />}
                 {d.visibleToParents ? 'Hide' : 'Share'}
               </Button>
+              {d.visibleToParents && !d.storagePath?.startsWith('family/') && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openAudienceEditor(d)}
+                  aria-label={`Choose which families can see ${d.title}`}
+                >
+                  <Users size={14} /> Who
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
@@ -337,8 +410,26 @@ export default function AdminDocuments() {
           </Field>
         </div>
 
+        {uploadVisible && (
+          <div className="mt-4">
+            <FamilyAudiencePicker
+              families={familyOptions}
+              mode={uploadAudience.mode}
+              selected={uploadAudience.selected}
+              onChange={setUploadAudience}
+            />
+          </div>
+        )}
+
         <div className="mt-4">
-          <FileUploader prefix="admin" onUploaded={onUploaded} onError={onUploadError} />
+          {uploadNeedsFamilies && (
+            <p className="mb-2 text-sm font-medium text-amber-700" role="status">
+              Choose at least one family above, or pick Every family, before adding a file.
+            </p>
+          )}
+          <fieldset disabled={uploadNeedsFamilies} className={uploadNeedsFamilies ? 'opacity-50' : undefined}>
+            <FileUploader prefix="admin" onUploaded={onUploaded} onError={onUploadError} />
+          </fieldset>
         </div>
       </Card>
 
@@ -412,6 +503,39 @@ export default function AdminDocuments() {
       )}
 
       <Modal
+        open={audienceEdit !== null}
+        onClose={() => setAudienceEdit(null)}
+        title="Who can see this document?"
+        description={audienceEdit?.doc.title}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAudienceEdit(null)}>
+              Cancel
+            </Button>
+            <Button onClick={saveAudience} disabled={!editCheck?.ok}>
+              Save
+            </Button>
+          </>
+        }
+      >
+        {audienceEdit && (
+          <div className="space-y-3">
+            <FamilyAudiencePicker
+              families={familyOptions}
+              mode={audienceEdit.choice.mode}
+              selected={audienceEdit.choice.selected}
+              onChange={(choice) => setAudienceEdit({ doc: audienceEdit.doc, choice })}
+            />
+            {editCheck && !editCheck.ok && (
+              <p className="text-sm font-medium text-rose-600" role="alert">
+                Choose at least one family, or pick Every family.
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
         open={Boolean(confirmDelete)}
         onClose={() => setConfirmDelete(null)}
         title="Delete this document?"
@@ -429,7 +553,9 @@ export default function AdminDocuments() {
       >
         <Card className="bg-rose-50/60 p-4 text-sm text-rose-900">
           {confirmDelete?.visibleToParents
-            ? 'Families will immediately lose access to this document in their portal.'
+            ? confirmDelete.audienceFamilyIds === null
+              ? 'Families will immediately lose access to this document in their portal.'
+              : `${audienceLabel(confirmDelete.audienceFamilyIds, familyNames)} will immediately lose access to this document in their portal.`
             : 'This document is staff-only, so no family will notice the change.'}{' '}
           This cannot be undone.
         </Card>

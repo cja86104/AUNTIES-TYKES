@@ -121,7 +121,16 @@
     "exportedToastTitle": "Đã xuất dữ liệu điểm danh",
     "exportedToastDesc": "Đã tải my-attendance.csv.",
     "exportFailedTitle": "Xuất file thất bại",
-    "exportFailedDesc": "Trình duyệt của bạn đã chặn việc tải xuống."
+    "exportFailedDesc": "Trình duyệt của bạn đã chặn việc tải xuống.",
+    "corrected": "Đã chỉnh sửa",
+    "correctedOn": "Chỉnh sửa ngày {{when}}",
+    "correctionNoCheckOut": "chưa có giờ đón",
+    "correctionTimeChanged": "Giờ đã đổi: {{before}} → {{after}}",
+    "correctionVisitAdded": "Đã thêm một lượt đến: {{after}}",
+    "correctionVisitRemoved": "Đã xóa một lượt đến: {{before}}",
+    "correctionDayChanged": "Ngày này đã được đổi từ {{before}} sang {{after}}",
+    "correctionNoRecord": "không có ghi nhận",
+    "correctionReason": "Lý do: “{{reason}}”"
   },
   "billing": {
     "title": "Hóa đơn",

@@ -24,6 +24,14 @@ import { prettyDate, timeInZone } from '../clock.js'
 import { uid } from '../ids.js'
 import type { Incident } from '../../../../src/types.js'
 import {
+  diffDay,
+  problemMessage,
+  summarizeDay,
+  validateVisits,
+  type VisitDraft,
+} from '../../../../src/lib/attendanceEdit.js'
+import { describeCorrectionEnglish } from '../../../../src/lib/correctionNotices.js'
+import {
   alreadyProposed,
   dbFailure,
   proposed,
@@ -91,7 +99,8 @@ const attendanceSet: ToolSpec = {
     'checking them in first. A child can come and go more than once a day (in ' +
     '7–9 am, back at 3): checking in again after a check-out records a new visit ' +
     'and keeps the earlier one. Marking absent is refused once a child has any ' +
-    'check-in time that day, because recorded times are never erased — tell her so.',
+    'check-in time that day — tell her so, and if she wants a recorded time ' +
+    'changed, added or removed, use attendance_correct instead.',
   parameters: schema(
     {
       childId: { type: 'string', description: 'From roster_list or attendance_today' },
@@ -227,6 +236,219 @@ const attendanceSet: ToolSpec = {
       summary: `${child.name} — ${becomes.toLowerCase()}`,
       detail,
       confirmLabel: becomes,
+    }
+    rememberProposal(ctx, key, preview)
+    return proposed(preview)
+  },
+}
+
+/* --------------------------- attendance.correct ---------------------------- */
+
+const CORRECT_OPS = ['set', 'add', 'remove'] as const
+type CorrectOp = (typeof CORRECT_OPS)[number]
+const WHEN_NONE = ['absent', 'expected'] as const
+
+interface ParsedChange {
+  op: CorrectOp
+  visitId: string | null
+  checkInWas: string | null
+  checkIn: string | null
+  checkOut: string | null
+}
+
+/** "9:00" → "09:00"; anything else is left for the shared validation to refuse. */
+function padTime(value: string): string {
+  return /^\d:\d\d$/.test(value) ? `0${value}` : value
+}
+
+function readTime(entry: Record<string, unknown>, key: string): string | null {
+  const value = entry[key]
+  return typeof value === 'string' && value.trim().length > 0 ? padTime(value.trim()) : null
+}
+
+function readChanges(value: unknown): ParsedChange[] | string {
+  if (!Array.isArray(value) || value.length === 0) return 'Give at least one change: set, add or remove a visit'
+  const changes: ParsedChange[] = []
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      return 'Each change must be an object: {op, ...}'
+    }
+    const record = entry as Record<string, unknown>
+    const op = CORRECT_OPS.find((candidate) => candidate === record.op)
+    if (op === undefined) return 'Each change needs op: set, add or remove'
+    const visitIdValue = record.visitId
+    changes.push({
+      op,
+      visitId: typeof visitIdValue === 'string' && visitIdValue.length > 0 ? visitIdValue : null,
+      checkInWas: readTime(record, 'checkInWas'),
+      checkIn: readTime(record, 'checkIn'),
+      checkOut: readTime(record, 'checkOut'),
+    })
+  }
+  return changes
+}
+
+const visitWords = (visits: readonly VisitDraft[]): string =>
+  visits.length === 0
+    ? 'no visits'
+    : visits.map((visit) => `in ${visit.checkIn}${visit.checkOut === null ? ' (still here)' : `, out ${visit.checkOut}`}`).join('; ')
+
+const attendanceCorrect: ToolSpec = {
+  name: 'attendance_correct',
+  tier: 'medium',
+  description:
+    "Correct a day's recorded attendance times: change a check-in or check-out, add a " +
+    'visit that was missed, remove a visit, or turn a day with no visits into absent / ' +
+    'no record. Works for today or any earlier day. ONLY use the times the owner ' +
+    'states — never guess or invent one; if she has not said what the time was, ask. ' +
+    'Resolve the child with roster_list or family_get first, and read the day with ' +
+    'attendance_history. Identify an existing visit by its check-in time as it is now ' +
+    '(checkInWas, "HH:mm" 24-hour) — optional when the day has just one visit. Every ' +
+    "correction is shown to that child's family, with before and after and her reason, " +
+    'so ask for a reason when she gives one and pass it in `reason`. This does not take ' +
+    'effect on its own: it shows her exactly what would change and waits for her tap. ' +
+    'To simply check a child in or out right now, use attendance_set instead.',
+  parameters: schema(
+    {
+      childId: { type: 'string', description: 'From roster_list or family_get' },
+      date: { type: 'string', description: 'yyyy-MM-dd; today or earlier' },
+      changes: {
+        type: 'array',
+        description: 'What to do, in order. Times are 24-hour HH:mm.',
+        items: schema(
+          {
+            op: { type: 'string', enum: CORRECT_OPS, description: 'set = change a visit, add = a new visit, remove = delete a visit' },
+            visitId: { type: 'string', description: 'The visit, when you know its id' },
+            checkInWas: { type: 'string', description: 'The visit as it is now, by its check-in time HH:mm' },
+            checkIn: { type: 'string', description: 'New check-in HH:mm (set, add)' },
+            checkOut: { type: 'string', description: 'New check-out HH:mm (set, add). Leave out on add only for a child still here today' },
+          },
+          ['op'],
+        ),
+      },
+      whenNone: {
+        type: 'string',
+        enum: WHEN_NONE,
+        description: 'Required when no visits will remain: absent = they did not come, expected = leave the day with no record',
+      },
+      reason: { type: 'string', description: "The owner's reason, shown to the family word for word. Optional" },
+    },
+    ['childId', 'date', 'changes'],
+  ),
+  execute: async (args, ctx): Promise<ToolOutcome> => {
+    const childId = readString(args, 'childId')
+    const date = readDate(args, 'date')
+    if (childId === null) return { ok: false, error: 'A childId is required' }
+    if (date === null) return { ok: false, error: 'A date (yyyy-MM-dd) is required' }
+    const changes = readChanges(args.changes)
+    if (typeof changes === 'string') return { ok: false, error: changes }
+    const whenNone = readEnum(args, 'whenNone', WHEN_NONE, 'expected')
+    const whenNoneGiven = typeof args.whenNone === 'string'
+    const reason = readString(args, 'reason')?.slice(0, 300) ?? ''
+
+    const child = await findChild(ctx, childId)
+    if ('missing' in child) return { ok: true, data: { changed: false, reason: 'no child has that id', childId } }
+    if (!child.ok) return { ok: false, error: child.error }
+
+    const day = await ctx.caller.db
+      .from('attendance')
+      .select('status')
+      .eq('child_id', childId)
+      .eq('date', date)
+      .maybeSingle()
+    if (day.error !== null) return dbFailure('that attendance record', day.error)
+    const visitRows = await ctx.caller.db
+      .from('attendance_visits')
+      .select('id, check_in, check_out')
+      .eq('child_id', childId)
+      .eq('date', date)
+      .order('check_in', { ascending: true })
+    if (visitRows.error !== null) return dbFailure('the visits that day', visitRows.error)
+
+    const before: VisitDraft[] = visitRows.data.map((row) => ({
+      id: row.id,
+      checkIn: row.check_in.slice(0, 5),
+      checkOut: row.check_out === null ? null : row.check_out.slice(0, 5),
+    }))
+    const stop = (why: string): ToolOutcome => ({
+      ok: true,
+      data: { changed: false, reason: why, childName: child.name, date, visitsThatDay: before },
+    })
+
+    // Apply her changes to a copy of the day, in order.
+    let after: VisitDraft[] = before.map((visit) => ({ ...visit }))
+    for (const change of changes) {
+      if (change.op === 'add') {
+        if (change.checkIn === null) return stop('Adding a visit needs its check-in time')
+        after.push({ id: visitId(), checkIn: change.checkIn, checkOut: change.checkOut })
+        continue
+      }
+      const only = after.length === 1 ? after[0] : undefined
+      const target =
+        after.find((visit) => change.visitId !== null && visit.id === change.visitId) ??
+        after.find((visit) => change.checkInWas !== null && visit.checkIn === change.checkInWas) ??
+        (change.visitId === null && change.checkInWas === null ? only : undefined)
+      if (target === undefined) {
+        return stop('I could not tell which visit she means — name it by its check-in time (visitsThatDay lists them)')
+      }
+      if (change.op === 'remove') {
+        after = after.filter((visit) => visit.id !== target.id)
+      } else {
+        if (change.checkIn === null && change.checkOut === null) return stop('Changing a visit needs a new check-in or check-out time')
+        if (change.checkIn !== null) target.checkIn = change.checkIn
+        if (change.checkOut !== null) target.checkOut = change.checkOut
+      }
+    }
+
+    if (after.length === 0 && !whenNoneGiven) {
+      return stop('No visits would remain — ask her whether the day becomes absent or stays with no record, then pass whenNone')
+    }
+
+    const problems = validateVisits(after, before, { date, today: ctx.today, nowHHmm: stampTime() })
+    const first = problems[0]
+    if (first !== undefined) return stop(problemMessage(first.code))
+
+    const summary = summarizeDay(after, whenNone)
+    const status = day.data?.status ?? null
+    const drafts = diffDay({ visits: before, status }, { visits: after, status: summary.status })
+    if (drafts.length === 0) return stop('Those are the times already on file, so nothing would change')
+
+    const payload = { childId, childName: child.name, date, before, after, whenNone, reason }
+    const key = `attendance.correct:${JSON.stringify(payload)}`
+    const seen = alreadyProposed(ctx, key)
+    if (seen !== undefined) return proposed(seen)
+
+    const logged = await propose(ctx, {
+      instruction: ctx.instruction,
+      tool: 'attendance.correct',
+      riskTier: 'medium',
+      arguments: payload,
+      subject: {
+        familyId: child.familyId,
+        familyLabel: child.familyName,
+        childId: child.id,
+        childLabel: child.name,
+      },
+      model: ctx.model,
+    })
+    if (!logged.ok) return { ok: false, error: logged.error }
+
+    const detail: { label: string; value: string }[] = [
+      { label: 'Child', value: `${child.name}${child.familyName.length > 0 ? ` (${child.familyName})` : ''}` },
+      { label: 'Day', value: date === ctx.today ? `Today, ${prettyDate(date)}` : prettyDate(date) },
+      { label: 'Now on file', value: visitWords(before) },
+      { label: 'Becomes', value: after.length === 0 ? (whenNone === 'absent' ? 'Absent, no visits' : 'No record') : visitWords(after) },
+      { label: 'Their family is told', value: drafts.map((draft) => describeCorrectionEnglish(draft, (time) => time)).join('; ') },
+    ]
+    if (reason.length > 0) detail.push({ label: 'Reason they will read', value: reason })
+
+    const preview: ActionPreview = {
+      id: logged.value,
+      kind: 'attendance.correct',
+      title: 'Correct attendance times',
+      summary: `${child.name} — ${prettyDate(date)}: ${drafts.length === 1 ? 'one correction' : `${drafts.length} corrections`}`,
+      detail,
+      confirmLabel: 'Correct the times',
     }
     rememberProposal(ctx, key, preview)
     return proposed(preview)
@@ -436,7 +658,7 @@ const dailyLogWrite: ToolSpec = {
   },
 }
 
-export const recordTools: ToolSpec[] = [attendanceSet, dailyLogWrite]
+export const recordTools: ToolSpec[] = [attendanceSet, attendanceCorrect, dailyLogWrite]
 
 /* --------------------------- shared with execute --------------------------- */
 

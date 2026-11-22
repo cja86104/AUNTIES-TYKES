@@ -32,7 +32,7 @@ const nav: NavItem[] = [
   { to: '/parent/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
   { to: '/parent/children', labelKey: 'nav.myChildren', icon: UserRound },
   { to: '/parent/daily-reports', labelKey: 'nav.dailyReports', icon: NotebookPen, badge: 'dailyReports' },
-  { to: '/parent/attendance', labelKey: 'nav.attendance', icon: ClipboardCheck },
+  { to: '/parent/attendance', labelKey: 'nav.attendance', icon: ClipboardCheck, badge: 'attendance' },
   { to: '/parent/calendar', labelKey: 'nav.calendar', icon: CalendarDays, badge: 'calendar' },
   { to: '/parent/billing', labelKey: 'nav.billing', icon: Wallet },
   { to: '/parent/documents', labelKey: 'nav.documents', icon: FolderOpen, badge: 'documents' },
