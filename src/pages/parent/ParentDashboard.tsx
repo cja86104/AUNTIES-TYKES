@@ -203,9 +203,11 @@ export default function ParentDashboard() {
               <h3 className="mt-1 font-display text-base font-bold text-slate-900">{latestAnnouncement.title}</h3>
               <p className="text-xs text-slate-500">{fmtDate(latestAnnouncement.date, 'EEEE, MMMM d')}</p>
             </div>
-            <div className="md px-5 py-4 text-sm">
-              <ReactMarkdown>{latestAnnouncement.body}</ReactMarkdown>
-            </div>
+            {latestAnnouncement.body.trim() && (
+              <div className="md px-5 py-4 text-sm">
+                <ReactMarkdown>{latestAnnouncement.body}</ReactMarkdown>
+              </div>
+            )}
             <div className="border-t border-slate-100 px-5 py-3">
               <Link
                 to="/parent/messages"

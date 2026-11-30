@@ -354,9 +354,11 @@ export default function AdminDashboard() {
             <div className="mt-4">
               <p className="font-display text-base font-bold text-slate-900">{announcements[0].title}</p>
               <p className="text-xs text-slate-500">{fmtDate(announcements[0].date)}</p>
-              <div className="md mt-3 max-h-40 overflow-hidden text-sm">
-                <ReactMarkdown>{announcements[0].body}</ReactMarkdown>
-              </div>
+              {announcements[0].body.trim() && (
+                <div className="md mt-3 max-h-40 overflow-hidden text-sm">
+                  <ReactMarkdown>{announcements[0].body}</ReactMarkdown>
+                </div>
+              )}
             </div>
           ) : (
             <p className="mt-4 text-sm text-slate-500">Nothing posted yet.</p>

@@ -342,9 +342,11 @@ export default function ParentMessages() {
                       )}
                     </div>
                   </div>
-                  <div className="md px-5 py-4 text-sm">
-                    <ReactMarkdown>{a.body}</ReactMarkdown>
-                  </div>
+                  {a.body.trim() && (
+                    <div className="md px-5 py-4 text-sm">
+                      <ReactMarkdown>{a.body}</ReactMarkdown>
+                    </div>
+                  )}
                   {a.attachmentStoragePath && (
                     <div className="border-t border-slate-100 px-5 py-3">
                       {/* A photo shows as a thumbnail; anything else keeps the download button. */}

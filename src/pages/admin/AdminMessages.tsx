@@ -29,7 +29,6 @@ import type { Announcement, Thread, UploadedFileMeta } from '../../types'
 
 interface AnnouncementErrors {
   title?: string
-  body?: string
 }
 
 interface ThreadErrors {
@@ -273,7 +272,8 @@ export default function AdminMessages() {
     if (uploading) return
     const next: AnnouncementErrors = {}
     if (!title.trim()) next.title = 'Give the announcement a title'
-    if (body.trim().length < 10) next.body = 'Write at least a sentence'
+    // No minimum on the message (owner's request, 2026-11-30): one word, a long
+    // note, or nothing at all beside the title all post.
     setErrors(next)
     if (Object.keys(next).length) return
 
@@ -569,9 +569,11 @@ export default function AdminMessages() {
                       </Button>
                     </div>
                   </div>
-                  <div className="md px-5 py-4 text-sm">
-                    <ReactMarkdown>{a.body}</ReactMarkdown>
-                  </div>
+                  {a.body.trim() && (
+                    <div className="md px-5 py-4 text-sm">
+                      <ReactMarkdown>{a.body}</ReactMarkdown>
+                    </div>
+                  )}
                   {a.attachmentStoragePath && (
                     <div className="border-t border-slate-100 px-5 py-3">
                       {/* A photo shows as a thumbnail; anything else keeps the download button. */}
@@ -930,11 +932,10 @@ export default function AdminMessages() {
               ))}
             </Select>
           </Field>
-          <Field label="Message" error={errors.body}>
+          <Field label="Message">
             <Textarea
               rows={7}
               value={body}
-              invalid={Boolean(errors.body)}
               onChange={(e) => setBody(e.target.value)}
               placeholder={'Our photographer arrives at **9:30 AM** next Thursday.\n\n- Clothes without logos if you can\n- Order forms go home Tuesday'}
             />
