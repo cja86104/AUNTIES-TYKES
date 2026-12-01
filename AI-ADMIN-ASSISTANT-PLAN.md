@@ -456,6 +456,8 @@ pinged about the same thing five times or at 9pm on a Sunday.
 applied. Nothing is pushed at her yet — she asks and the sweep answers — so
 suppressing a result she asked for would be wrong. They arrive with unattended
 delivery; see the header of `api/_lib/ai/triggers.ts`.
+Do-not-disturb hours are **6pm to 6am** Eastern (owner's request,
+2026-11-30): nothing unattended may reach her in that window.
 
 Each of these is a plain read query, evaluated by ordinary code — no model
 call, no cost, no judgment involved in deciding *whether* something is

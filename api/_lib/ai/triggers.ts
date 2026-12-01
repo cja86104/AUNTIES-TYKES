@@ -59,8 +59,9 @@ export interface TriggerSweep {
   date: string
   time: string
   /**
-   * True outside 7am–8pm at the daycare. Reported for Phase 2's delivery
-   * decision; this sweep does not withhold anything because of it.
+   * True from 6pm to 6am at the daycare (the owner's do-not-disturb hours,
+   * set 2026-11-30). Reported for Phase 2's delivery decision; this sweep
+   * does not withhold anything because of it.
    */
   quietHours: boolean
   counts: Record<TriggerPriority, number>
@@ -88,9 +89,13 @@ const INCIDENT_WINDOW_DAYS = 30
 const COLD_LEAD_DAYS = 7
 /** A new weekly schedule starting within this many days is mentioned ahead. */
 const PLAN_NOTICE_DAYS = 7
-/** Quiet hours boundaries, local to the daycare. */
-const QUIET_BEFORE = '07:00'
-const QUIET_AFTER = '20:00'
+/**
+ * Do-not-disturb boundaries, local to the daycare: quiet from 18:00 until
+ * 06:00 the next morning. Set by the owner 2026-11-30 — Ro will push
+ * notices unattended later, and none may arrive in this window.
+ */
+const QUIET_BEFORE = '06:00'
+const QUIET_AFTER = '18:00'
 
 /**
  * Lead statuses that mean the lead is finished either way, so it can never be
@@ -111,8 +116,9 @@ function daysBefore(date: string, days: number): string {
 /* --------------------------------- helpers -------------------------------- */
 
 /**
- * Outside 7am-8pm at the daycare. Exported because Phase 2's delivery step is
- * the real consumer — this sweep only reports it.
+ * 6pm to 6am at the daycare (06:00 itself is not quiet; 18:00 is). Exported
+ * because Phase 2's delivery step is the real consumer — this sweep only
+ * reports it.
  */
 export function isQuietHours(time: string): boolean {
   return time < QUIET_BEFORE || time >= QUIET_AFTER
