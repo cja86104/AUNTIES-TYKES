@@ -57,11 +57,14 @@ export function seasonOn(date: string): SeasonState {
   // A triangle peaking on 04-25.
   const blossom = day <= at(4, 25) ? ramp(day, at(4, 10), at(4, 25)) : 1 - ramp(day, at(4, 25), at(5, 10))
 
+  // The string lights: up 12-01, down after 01-06 (the owner's call, 2026-12-09).
+  const lights = day >= at(12, 1) || day <= at(1, 6) ? 1 : 0
+
   let name: SeasonName = 'winter'
   if (day >= at(12, 21)) name = 'winter'
   else if (day >= at(9, 22)) name = 'autumn'
   else if (day >= at(6, 21)) name = 'summer'
   else if (day >= at(3, 20)) name = 'spring'
 
-  return { name, leaf, turn, snow, blossom }
+  return { name, leaf, turn, snow, blossom, lights }
 }

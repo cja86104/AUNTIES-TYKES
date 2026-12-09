@@ -5,6 +5,18 @@ import type { SceneBuffer } from './geometry.ts'
 import type { Camera } from './matrix.ts'
 import type { Layout, Side, Vec3 } from './types.ts'
 
+/**
+ * A lettered face: its centre, its turn about the vertical (radians, as
+ * geometry.ts turnY: 0 faces +z) and its width and height in world units.
+ * The door sign's frame is where it hangs with the door shut.
+ */
+export interface LetterFrame {
+  center: Vec3
+  turn: number
+  width: number
+  height: number
+}
+
 export interface SceneSpec {
   buffer: SceneBuffer
   /** Where the camera rests. */
@@ -19,8 +31,12 @@ export interface SceneSpec {
   leafBounds?: { min: Vec3; max: Vec3 }
   /** How far the eye drifts with the pointer. */
   parallax: number
-  /** Front-facing rectangles for the photo and the sign's lettering (x0, y0, x1, y1). */
-  decals?: { photo: readonly [number, number, number, number]; sign: readonly [number, number, number, number] }
+  /** Front-facing rectangles for the photo and the open sign's lettering (x0, y0, x1, y1). */
+  decals?: { photo: readonly [number, number, number, number]; sign?: readonly [number, number, number, number] }
+  /** The two lettered faces (TAG.board, then TAG.doorSign), painted from one texture. */
+  lettering?: { board: LetterFrame; doorSign: LetterFrame }
+  /** String-light bulbs, in the particle stride (stringLights.ts); shown only in the lights season. */
+  lights?: Float32Array
   /** The front door that swings open when clicked: its hinge (left edge, at the wall). */
   door?: { hinge: Vec3 }
   /** Named points: hotspot positions, and e2e probe targets. */

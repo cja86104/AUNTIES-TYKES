@@ -79,11 +79,27 @@ test('yard: window pixel warm at 10:00 open, dim at 21:00 closed', async ({ page
   expect(luma(await atAnchor(page, 'window'))).toBeLessThan(luma(lit) - 0.2)
 })
 
-test('yard: sign pixel color differs between open and closed', async ({ page }) => {
-  await openYard(page, 'date=2026-11-21&minutes=720&open=open')
-  const open = await atAnchor(page, 'sign')
-  await openYard(page, 'date=2026-11-21&minutes=720&open=closed')
-  expect(near(open, await atAnchor(page, 'sign'))).toBeGreaterThan(0.1)
+/** Share of light (board) and dark-navy (ink) pixels in a box around an anchor. */
+async function lettering(page: Page, name: string, width: number, height: number): Promise<{ light: number; ink: number }> {
+  const point = await page.evaluate((anchor) => window.__world?.anchor(anchor) ?? null, name)
+  expect(point, `anchor ${name}`).not.toBeNull()
+  const bytes = await page.evaluate(([x, y, w, h]) => window.__world?.pixels(x, y, w, h) ?? [], [point?.[0] ?? 0, point?.[1] ?? 0, width, height] as const)
+  let light = 0
+  let ink = 0
+  for (let i = 0; i < bytes.length; i += 4) {
+    const c: Rgba = [(bytes[i] ?? 0) / 255, (bytes[i + 1] ?? 0) / 255, (bytes[i + 2] ?? 0) / 255, 1]
+    if (luma(c) > 0.7) light += 1
+    if (luma(c) < 0.3 && c[2] > c[0]) ink += 1
+  }
+  const total = Math.max(1, bytes.length / 4)
+  return { light: light / total, ink: ink / total }
+}
+
+test('yard: the yard sign shows navy letters on a light board once its words load', async ({ page }) => {
+  await openYard(page, 'date=2026-11-21&minutes=720')
+  // The words arrive after the web font; give them a moment.
+  await expect.poll(async () => (await lettering(page, 'yardSign', 60, 14)).ink, { timeout: 5_000 }).toBeGreaterThan(0.03)
+  expect((await lettering(page, 'yardSign', 60, 14)).light).toBeGreaterThan(0.2)
 })
 
 test('yard: sky dark at 03:00, bright at 12:00, warm at the horizon at dawn', async ({ page }) => {

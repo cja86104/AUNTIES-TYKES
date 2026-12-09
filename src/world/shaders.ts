@@ -72,6 +72,8 @@ uniform vec3 uDoorHinge;
 out vec3 vColor;
 out vec3 vNormal;
 out vec3 vWorld;
+out vec3 vRest;
+out vec3 vRestNormal;
 flat out float vTag;
 flat out float vVar;
 void main() {
@@ -83,7 +85,8 @@ void main() {
     p.z += w * 0.6;
   }
   vec3 n = aNormal;
-  if (abs(aTag - 11.0) < 0.05) {
+  // The door and the sign hanging on it swing together.
+  if (abs(aTag - 11.0) < 0.05 || abs(aTag - 16.0) < 0.05) {
     float a = S_DOOR * 1.25;
     float c = cos(a);
     float s = sin(a);
@@ -94,6 +97,8 @@ void main() {
   vColor = aColor;
   vNormal = n;
   vWorld = p;
+  vRest = aPos;
+  vRestNormal = aNormal;
   vTag = aTag;
   vVar = aVar;
   gl_Position = uViewProj * vec4(p, 1.0);
@@ -119,9 +124,16 @@ uniform sampler2D uSignText;
 uniform float uHasSignText;
 uniform vec4 uSignRect;
 uniform vec3 uSignInk;
+uniform sampler2D uLetters;
+uniform float uHasLetters;
+uniform vec3 uLetterCenter[2];
+uniform vec4 uLetterFrame[2];
+uniform vec2 uLetterRow[2];
 in vec3 vColor;
 in vec3 vNormal;
 in vec3 vWorld;
+in vec3 vRest;
+in vec3 vRestNormal;
 flat in float vTag;
 flat in float vVar;
 out vec4 outColor;
@@ -172,6 +184,22 @@ void main() {
         base = mix(base, uSignInk, ink);
       }
     }
+  } else if (tag == 15 || tag == 16) {
+    // The yard sign (15) and the door sign (16): words from the lettering
+    // texture, mapped in each face's own frame before the door swings.
+    int i = tag == 15 ? 0 : 1;
+    if (tag == 16) base *= mix(0.98, 0.60, smoothstep(1.45, 2.25, vRest.y));
+    vec4 frame = uLetterFrame[i];
+    vec3 facing = vec3(frame.y, 0.0, frame.x);
+    if (uHasLetters > 0.5 && dot(vRestNormal, facing) > 0.9) {
+      vec3 d = vRest - uLetterCenter[i];
+      vec2 uv = vec2(dot(d, vec3(frame.x, 0.0, -frame.y)) / frame.z, d.y / frame.w) + 0.5;
+      if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+        vec4 ink = texture(uLetters, vec2(uv.x, uLetterRow[i].x + uv.y * uLetterRow[i].y));
+        base = base * (1.0 - ink.a) + ink.rgb;
+      }
+    }
+    emissive = 0.15;
   } else if (tag == 5) {
     outColor = vec4(0.06, 0.08, 0.12, 0.22 * (0.35 + 0.65 * S_SUN_I));
     return;
@@ -215,13 +243,28 @@ uniform int uKind;
 uniform vec3 uMin;
 uniform vec3 uMax;
 uniform float uPixelScale;
-uniform vec3 uColors[3];
+uniform vec3 uColors[6];
 out vec3 vColor;
 out float vAlpha;
+out float vBulb;
 void main() {
   vec3 p = aPos;
   float t = uTime;
   float turn = aPhase * 6.2831;
+  vBulb = 0.0;
+  if (uKind == 5) {
+    // A string-light bulb: it stays put, twinkles on its own beat, and
+    // glows bigger and stronger as the sun goes.
+    float dusk = 1.0 - S_SUN_I;
+    float on = smoothstep(-0.35, 0.75, sin(t * aSpeed + turn));
+    vec4 clip = uViewProj * vec4(p, 1.0);
+    gl_Position = clip;
+    gl_PointSize = max(2.0, aSize * (1.0 + 0.9 * dusk) * (0.8 + 0.25 * on) * uPixelScale / max(clip.w, 0.1));
+    vColor = uColors[int(clamp(aColor, 0.0, 5.0))] * (0.75 + 0.45 * on);
+    vAlpha = mix(0.5, 1.0, on);
+    vBulb = 0.5 + 0.5 * dusk;
+    return;
+  }
   if (uKind <= 2) {
     float span = max(uMax.y - uMin.y, 0.001);
     p.y = uMax.y - mod((uMax.y - aPos.y) + aSpeed * t, span);
@@ -234,7 +277,7 @@ void main() {
   vec4 clip = uViewProj * vec4(p, 1.0);
   gl_Position = clip;
   gl_PointSize = max(1.0, aSize * uPixelScale / max(clip.w, 0.1));
-  vColor = uColors[int(clamp(aColor, 0.0, 2.0))];
+  vColor = uColors[int(clamp(aColor, 0.0, 5.0))];
   if (uKind == 4) vAlpha = smoothstep(0.2, 1.0, sin(t * aSpeed * 3.0 + turn) * 0.5 + 0.5);
   else if (uKind == 3) vAlpha = 0.35 * S_SUN_I;
   else vAlpha = 0.9;
@@ -245,10 +288,18 @@ export const PARTICLE_FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 vColor;
 in float vAlpha;
+in float vBulb;
 out vec4 outColor;
 void main() {
   float d = length(gl_PointCoord - 0.5);
   if (d > 0.5) discard;
+  if (vBulb > 0.0) {
+    // A bright core in a soft halo; the halo grows with the dusk.
+    float core = smoothstep(0.24, 0.1, d);
+    float halo = smoothstep(0.5, 0.18, d) * vBulb;
+    outColor = vec4(mix(vColor, vec3(1.0), core * 0.35), vAlpha * max(core, halo * 0.75));
+    return;
+  }
   outColor = vec4(vColor, vAlpha * smoothstep(0.5, 0.25, d));
 }
 `

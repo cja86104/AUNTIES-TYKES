@@ -24,7 +24,7 @@ import { openStateAt, type HoursEvent } from './hours.ts'
 import { transformPoint, viewProjectionFor, type Camera } from './matrix.ts'
 import { PARTICLE_KINDS, particleCounts, particleLayout } from './particles.ts'
 import { createWorldRenderer, type WorldRenderer } from './renderer.ts'
-import { loadTexture, textTexture } from './texture.ts'
+import { letteringTexture, loadTexture, textTexture } from './texture.ts'
 import type { SceneBuilder, SceneSpec } from './sceneSpec.ts'
 import { seasonOn } from './season.ts'
 import { skyAt } from './sky.ts'
@@ -191,6 +191,7 @@ const slots: Slot[] = []
 let active: Slot | null = null
 let spec: SceneSpec | null = null
 let specKey = ''
+let bulbKey = ''
 let raf = 0
 let lastDraw = 0
 let lastState = -Infinity
@@ -239,6 +240,7 @@ function dropRuntime(): void {
   contexts = Math.max(0, contexts - 1)
   specKey = ''
   particleKey = ''
+  bulbKey = ''
 }
 
 function fail(): void {
@@ -265,10 +267,24 @@ async function loadPictures(renderer: WorldRenderer): Promise<void> {
       renderer.setPhoto(photo?.texture ?? null, photo === null ? 1 : photo.width / photo.height)
       photoState = photo === null ? 'missing' : 'shown'
     }),
-    textTexture(gl, signWords.open, signWords.closed).then((words) => {
-      if (current()) renderer.setSignText(words?.texture ?? null)
-    }),
+    // Only a scene with an open sign needs its words.
+    spec?.decals?.sign === undefined
+      ? Promise.resolve()
+      : textTexture(gl, signWords.open, signWords.closed).then((words) => {
+          if (current()) renderer.setSignText(words?.texture ?? null)
+        }),
   ])
+}
+
+/**
+ * The yard sign's and the door sign's words, for one renderer (one context).
+ * Lettering that arrives after its context was replaced is dropped.
+ */
+async function loadLettering(renderer: WorldRenderer, faces: NonNullable<SceneSpec['lettering']>): Promise<void> {
+  const gl = renderer.gl
+  const letters = await letteringTexture(gl, [faces.board.width / faces.board.height, faces.doorSign.width / faces.doorSign.height])
+  if (runtime?.renderer === renderer && !gl.isContextLost()) renderer.setLetters(letters)
+  else if (letters !== null && !gl.isContextLost()) gl.deleteTexture(letters.texture)
 }
 
 /* ------------------------------ slots / layout ---------------------------- */
@@ -293,7 +309,11 @@ function activate(slot: Slot): void {
       runtime.renderer.setDecals(spec.decals)
       void loadPictures(runtime.renderer)
     }
+    runtime.renderer.setLettering(spec.lettering ?? null)
+    runtime.renderer.setLetters(null)
+    if (spec.lettering !== undefined) void loadLettering(runtime.renderer, spec.lettering)
     particleKey = ''
+    bulbKey = ''
   }
   observe(slot.element)
   sizeToSlot()
@@ -342,6 +362,13 @@ function updateState(at: number, immediate: boolean): void {
   glow = glow < 0 ? sky.windowGlow : glow + (sky.windowGlow - glow) * Math.max(0, step)
   lastState = at
   runtime.renderer.setState({ sky: { ...sky, windowGlow: glow }, season, open, flags: { ...flags, door: door.value } })
+
+  // The string lights, in their season (the scene's own bulbs).
+  const lightsKey = `${season.lights > 0 && spec.lights !== undefined ? 1 : 0}|${specKey}`
+  if (lightsKey !== bulbKey) {
+    bulbKey = lightsKey
+    runtime.renderer.setBulbs(season.lights > 0 && spec.lights !== undefined ? spec.lights : null)
+  }
 
   const counts = particleCounts(season, sky, runtime.tier)
   const scale = governor.scale
@@ -448,6 +475,7 @@ function recreate(): void {
   runtime = makeRuntime()
   specKey = ''
   particleKey = ''
+  bulbKey = ''
   if (runtime === null) {
     fail()
     return

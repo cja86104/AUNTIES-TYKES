@@ -21,6 +21,8 @@ const variants = {
     'bg-gradient-to-r from-rainbow-red via-rainbow-gold to-rainbow-blue text-white shadow-control hover:brightness-110 hover:-translate-y-0.5',
   /** Tan, matching the classroom-photo wall tone. Public landing page only. */
   tan: 'bg-[#DCC5A5] text-ink shadow-control hover:brightness-95 hover:-translate-y-0.5',
+  /** Navy, matching the shutters on the house in Tykes World. Public pages with the world on only. */
+  navy: 'bg-navy text-white shadow-control hover:brightness-125 hover:-translate-y-0.5',
 } as const
 
 const sizes = {

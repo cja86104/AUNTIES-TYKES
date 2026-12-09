@@ -9,7 +9,7 @@ import { transformPoint, viewProjectionFor } from '../src/world/matrix.ts'
 import { PALETTE_VALUES } from '../src/world/palette.ts'
 import { buildYard } from '../src/world/scenes/yard.ts'
 
-const ANCHORS = ['door', 'mailbox', 'sign', 'tree', 'porchWall', 'window', 'carport'] as const
+const ANCHORS = ['door', 'mailbox', 'yardSign', 'doorSign', 'tree', 'porchWall', 'window', 'carport'] as const
 
 void describe('buildYard', () => {
   const yard = buildYard(1)
@@ -36,7 +36,7 @@ void describe('buildYard', () => {
   void it('has the parts the shaders act on', () => {
     const tags = new Set<number>()
     for (let i = 0; i < vertexCount; i += 1) tags.add(at(i, 9))
-    for (const tag of [TAG.canopy, TAG.snowCap, TAG.window, TAG.sign, TAG.shadow, TAG.flag]) assert.ok(tags.has(tag), `tag ${tag}`)
+    for (const tag of [TAG.canopy, TAG.snowCap, TAG.window, TAG.board, TAG.doorSign, TAG.shadow, TAG.flag]) assert.ok(tags.has(tag), `tag ${tag}`)
   })
 
   void it('thins the canopy gradually: about half its triangles drop by mid-autumn', () => {

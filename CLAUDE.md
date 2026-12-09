@@ -50,7 +50,30 @@ reference photo stays out of the repo. `YARD_LAYOUT` in `src/world/scenes/yard.t
 is where everything stands.
 In the Yard the front door is the Parent login: an invisible, focusable link
 over the door (no label pill — the owner's call); clicking swings the door open,
-then goes to `/login`. `PublicLayout` uses `overflow-x-clip`, never
+then goes to `/login`.
+The Yard's open/closed sign is gone (2026-12-09). In its place: a yard sign on
+the lawn by the sidewalk saying "Welcome to your" in the shutters' navy, turned
+to face the walk's first view, and a rounded sign hanging on a ribbon on the
+front door saying "Auntie's Tykes" in the wordmark pink and blue
+(`YARD_LAYOUT.yardSign` / `doorSign`; words and colors in `src/world/lettering.ts`).
+Both are in **Fraunces**, which the world loads on its own — nowhere else uses
+it. With these, the walk-up's text panel keeps only the paragraph: the
+headline stays as a screen-reader-only `h1` (`HeroText inScene`) and the two
+hero buttons are gone. With the world on, the public nav adds "Get in touch"
+(to `/contact`, beside Contact — the owner wants both) and the Parent Login
+button turns shutter navy (`navy` button variant, color token `navy`); with it
+off the nav is unchanged. A "Walk up to the door" pill at the foot of the yard
+tells visitors the yard is a walk (clicking it scrolls one screen) and fades as
+soon as the walk starts.
+String lights (owner's call, 2026-12-09) twinkle on the eaves and ridge, round
+the door, bay and triple window, up the carport post, through the maple, over
+the bushes and round the yard sign — **12-01 through 01-06 only**
+(`season.lights`), brighter at dusk. They are points drawn by the particle
+program (`src/world/stringLights.ts`, `spec.lights`), not scene geometry, so
+they cost no vertices. The no-holiday-words rule (`tests/worldGuards.ts`) still
+holds: call them string lights in code.
+After changing `src/lib/tokens.ts`, restart `npm run dev`: Tailwind reads the
+tokens through `tailwind.config`, which the running dev server does not reload. `PublicLayout` uses `overflow-x-clip`, never
 `overflow-x-hidden` — "hidden" breaks the walk-up's sticky stage.
 
 **Non-negotiable:** `npm run lint`, `npm run typecheck` and `npm test` must

@@ -87,9 +87,13 @@ for (const [label, instant] of [['03:00', '2026-11-21T08:00:00Z'], ['12:00', '20
     await page.goto('/?world=1&variant=b')
     await waitForWorld(page)
     const main = page.getByRole('main')
+    // The headline is painted on the yard sign and the door sign; it stays in the page for screen readers.
     await expect(main.locator('h1')).toHaveText(HEADLINE)
     await expect(main.getByText("This is your Family's spot to check in anytime")).toBeVisible()
-    await expect(main.getByRole('link', { name: 'Get in touch', exact: true })).toBeVisible()
+    // The hero's buttons gave way to the door and the nav (owner's call, 2026-12-09).
+    await expect(main.getByRole('link', { name: 'Get in touch', exact: true })).toHaveCount(0)
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    if (await nav.isVisible()) await expect(nav.getByRole('link', { name: 'Get in touch', exact: true })).toHaveAttribute('href', '/contact')
     await page.waitForTimeout(800)
     const results = await new AxeBuilder({ page }).include('main section').analyze()
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
@@ -135,6 +139,16 @@ test('landing: the door hotspot links to /login and is keyboard reachable', asyn
     reached = await door.evaluate((element) => element === document.activeElement)
   }
   expect(reached).toBe(true)
+})
+
+test('landing B: a "Walk up to the door" hint starts the walk and fades once it starts', async ({ page }) => {
+  await page.goto('/?world=1&variant=b')
+  await waitForWorld(page)
+  const hint = page.getByRole('button', { name: 'Walk up to the door' })
+  await expect(hint).toBeVisible()
+  await hint.click()
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBeGreaterThan(200)
+  await expect(hint).toHaveCount(0)
 })
 
 test('landing B: the yard stays pinned for the whole walk (no blank screens)', async ({ page }) => {

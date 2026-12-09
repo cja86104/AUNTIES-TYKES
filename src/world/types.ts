@@ -33,6 +33,8 @@ export interface SeasonState {
   snow: number
   /** Spring blossom on the tree. */
   blossom: number
+  /** The string lights on the house, the tree, the bushes and the sign: 1 from 12-01 through 01-06, otherwise 0. */
+  lights: number
 }
 
 /** Whether the daycare is open, for the windows and the sign. */

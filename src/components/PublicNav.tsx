@@ -5,6 +5,7 @@ import { Menu, X, LogIn, LayoutDashboard } from 'lucide-react'
 import { useStore } from '../store/useStore'
 import { Button } from './ui'
 import { cx } from '../lib/helpers'
+import { useWorldMode } from '../world/useWorldMode.ts'
 
 const links = [
   { to: '/', label: 'Home' },
@@ -12,11 +13,21 @@ const links = [
   { to: '/contact', label: 'Contact' },
 ]
 
+/**
+ * With Tykes World on (owner's request, 2026-12-09): a "Get in touch" link
+ * beside Contact, to the same page, and the Parent Login button in the house's
+ * shutter navy. It is a plain link, so only Contact lights up on /contact.
+ * With the world off the nav is unchanged.
+ */
+const WORLD_EXTRA = { to: '/contact', label: 'Get in touch' }
+
 export default function PublicNav() {
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const user = useStore((s) => s.user)
   const location = useLocation()
+  const worldOn = useWorldMode('landing')
+  const loginVariant = worldOn ? 'navy' : 'primary'
 
   useEffect(() => setOpen(false), [location.pathname])
   useEffect(() => {
@@ -77,10 +88,15 @@ export default function PublicNav() {
               )}
             </NavLink>
           ))}
+          {worldOn && (
+            <Link to={WORLD_EXTRA.to} className="relative rounded-lg px-3 py-2 text-sm font-semibold text-ink transition-colors hover:text-[#3F8570]">
+              {WORLD_EXTRA.label}
+            </Link>
+          )}
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button as={Link} to={portalHref} size="sm" className="hidden sm:inline-flex">
+          <Button as={Link} to={portalHref} size="sm" variant={loginVariant} className="hidden sm:inline-flex">
             {user ? <LayoutDashboard size={15} /> : <LogIn size={15} />}
             {user ? 'My Portal' : 'Parent Login'}
           </Button>
@@ -126,7 +142,14 @@ export default function PublicNav() {
                   </NavLink>
                 </motion.div>
               ))}
-              <Button as={Link} to={portalHref} className="mt-3 w-full" size="md">
+              {worldOn && (
+                <motion.div initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.03 * links.length }}>
+                  <Link to={WORLD_EXTRA.to} className="block rounded-xl px-3 py-3 text-base font-semibold text-ink hover:bg-slate-50">
+                    {WORLD_EXTRA.label}
+                  </Link>
+                </motion.div>
+              )}
+              <Button as={Link} to={portalHref} variant={loginVariant} className="mt-3 w-full" size="md">
                 {user ? 'Go to my portal' : 'Parent Login'}
               </Button>
             </div>

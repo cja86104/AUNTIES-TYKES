@@ -42,6 +42,7 @@ export const BASES = Object.freeze({
   console: colors.console,
   rainbowRed: colors.rainbow.red,
   rainbowBlue: colors.rainbow.blue,
+  rainbowPink: colors.rainbow.pink,
   white: '#FFFFFF',
 })
 
@@ -88,6 +89,20 @@ export const PALETTE = Object.freeze({
   window: blend('sunnyTint', 'sunny', 0.45),
   windowDark: blend('console', 'brandInk', 0.3),
   sign: blend('sunnyDeep', 'sunnyInk', 0.2),
+  /** The lettered signs: the yard sign's board and posts, the door sign's plaque. */
+  signBoard: blend('white', 'sunnyTint', 0.15),
+  /** The door sign's ribbon. */
+  ribbon: blend('rose', 'roseDeep', 0.5),
+  /** The wordmark's two colors, on the door sign. */
+  wordPink: base('rainbowPink'),
+  wordBlue: base('rainbowBlue'),
+  /** The string lights' bulbs: warm white and five clear colors, none the scene's own mixes. */
+  bulbWhite: blend('white', 'sunnyTint', 0.55),
+  bulbRed: base('rainbowRed'),
+  bulbGold: base('sunny'),
+  bulbBlue: base('rainbowBlue'),
+  bulbPink: base('rainbowPink'),
+  bulbGreen: blend('brand', 'canvasBottom', 0.25),
   // The tree
   trunk: mix(base('sunnyInk'), base('ink'), 0.35),
   canopyGreen: blend('brand', 'brandDeep', 0.3),

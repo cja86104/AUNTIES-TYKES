@@ -46,6 +46,8 @@ export const colors = {
     bottom: '#EAF7FE',
   },
   console: '#1F2537',
+  /** The Yard's shutter navy (Tykes World: console mixed 15 % toward rainbow blue), for public buttons with the world on. */
+  navy: '#213251',
   /** Decorative rainbow accents for the hero headline + wordmark, echoing the classroom rainbow-wall photo. Not for general UI. */
   rainbow: {
     red: '#EF4136',
@@ -53,6 +55,8 @@ export const colors = {
     gold: '#F2B705',
     blue: '#2F7DE1',
     purple: '#A855F7',
+    /** The wordmark's "Auntie's" pink. */
+    pink: '#FF13F0',
   },
 } as const
 

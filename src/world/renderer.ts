@@ -10,6 +10,7 @@ import { PALETTE } from './palette.ts'
 import { PARTICLE_STRIDE, type ParticleKind } from './particles.ts'
 import { coverUv, type Rect } from './decals.ts'
 import { packRenderState, RENDER_STATE_LENGTH } from './renderState.ts'
+import { BULB_COLORS } from './stringLights.ts'
 import {
   PARTICLE_FRAGMENT,
   PARTICLE_VERTEX,
@@ -18,6 +19,8 @@ import {
   SKY_FRAGMENT,
   SKY_VERTEX,
 } from './shaders.ts'
+import type { LetterRow } from './lettering.ts'
+import type { LetterFrame } from './sceneSpec.ts'
 import type { RenderState, Rgb, Tier, Vec3 } from './types.ts'
 
 export interface ParticleBatch {
@@ -34,14 +37,20 @@ export interface WorldRenderer {
   setState(state: RenderState): void
   setFog(near: number, far: number): void
   setParticles(batches: readonly ParticleBatch[]): void
-  /** Where the photo frame and the sign's face are (front-facing planes). */
-  setDecals(next: { photo: Rect; sign: Rect }): void
+  /** The string lights' bulbs, in the particle stride (null: none showing). */
+  setBulbs(bulbs: Float32Array | null): void
+  /** Where the photo frame and the open sign's face are (front-facing planes). */
+  setDecals(next: { photo: Rect; sign?: Rect }): void
+  /** The yard sign's and the door sign's faces (null: the scene has none). */
+  setLettering(frames: { board: LetterFrame; doorSign: LetterFrame } | null): void
   /** The front door's hinge, for the door that swings open. */
   setDoorHinge(hinge: Vec3): void
   /** The porch-wall photo (null: the palette wall color shows). */
   setPhoto(texture: WebGLTexture | null, imageAspect: number): void
   /** The sign's lettering (null: a plain sign). */
   setSignText(texture: WebGLTexture | null): void
+  /** The yard sign's and door sign's words and their rows (null: plain faces). */
+  setLetters(letters: { texture: WebGLTexture; rows: readonly LetterRow[] } | null): void
   render(camera: Camera, timeMs: number): void
   resize(cssWidth: number, cssHeight: number, dpr: number): void
   /** Average color of a 3×3 block at (nx, ny) in 0..1, top-left origin, after drawing the last frame again. */
@@ -52,6 +61,8 @@ export interface WorldRenderer {
 }
 
 const KIND_INDEX: Readonly<Record<ParticleKind, number>> = { leaf: 0, petal: 1, snow: 2, mote: 3, firefly: 4 }
+/** The particle program's kind for string-light bulbs (shaders.ts uKind 5). */
+const BULB_KIND = 5
 
 const KIND_COLORS: Readonly<Record<ParticleKind, readonly [Rgb, Rgb, Rgb]>> = {
   leaf: [PALETTE.canopyGold, PALETTE.canopyOrange, PALETTE.canopyRose],
@@ -129,6 +140,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   const sceneU = locations(gl, scene, [
     'uState', 'uViewProj', 'uTime', 'uEye', 'uFogRange', 'uCanopy', 'uBlossom', 'uMaple', 'uSnow', 'uWindowDark', 'uSignOff',
     'uPhoto', 'uHasPhoto', 'uPhotoRect', 'uPhotoUv', 'uSignText', 'uHasSignText', 'uSignRect', 'uSignInk', 'uDoorHinge',
+    'uLetters', 'uHasLetters', 'uLetterCenter', 'uLetterFrame', 'uLetterRow',
   ] as const)
   const particleU = locations(gl, particles, [
     'uState', 'uViewProj', 'uTime', 'uKind', 'uMin', 'uMax', 'uPixelScale', 'uColors',
@@ -140,6 +152,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   const sceneIbo = gl.createBuffer()
   const particleVao = gl.createVertexArray()
   const particleVbo = gl.createBuffer()
+  const bulbVao = gl.createVertexArray()
+  const bulbVbo = gl.createBuffer()
 
   gl.bindVertexArray(sceneVao)
   gl.bindBuffer(gl.ARRAY_BUFFER, sceneVbo)
@@ -163,7 +177,15 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   attribute(2, 1, 4, pBytes)
   attribute(3, 1, 5, pBytes)
   attribute(4, 1, 6, pBytes)
+  gl.bindVertexArray(bulbVao)
+  gl.bindBuffer(gl.ARRAY_BUFFER, bulbVbo)
+  attribute(0, 3, 0, pBytes)
+  attribute(1, 1, 3, pBytes)
+  attribute(2, 1, 4, pBytes)
+  attribute(3, 1, 5, pBytes)
+  attribute(4, 1, 6, pBytes)
   gl.bindVertexArray(null)
+  let bulbCount = 0
 
   gl.useProgram(scene)
   gl.uniform3fv(sceneU.uCanopy, flat([PALETTE.canopyGreen, PALETTE.canopyGold, PALETTE.canopyOrange, PALETTE.canopyRose]))
@@ -175,6 +197,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   gl.uniform3fv(sceneU.uSignInk, flat([PALETTE.trim]))
   gl.uniform1i(sceneU.uPhoto, 0)
   gl.uniform1i(sceneU.uSignText, 1)
+  gl.uniform1i(sceneU.uLetters, 2)
 
   // A 1×1 stand-in so both samplers are always complete, even before (or
   // without) the real pictures.
@@ -184,6 +207,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   gl.bindTexture(gl.TEXTURE_2D, null)
   let photo: WebGLTexture | null = null
   let signText: WebGLTexture | null = null
+  let letters: { texture: WebGLTexture; rows: readonly LetterRow[] } | null = null
+  let lettering: { board: LetterFrame; doorSign: LetterFrame } | null = null
 
   let indexCount = 0
   let state: Float32Array = new Float32Array(RENDER_STATE_LENGTH)
@@ -191,6 +216,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   let ranges: { kind: ParticleKind; first: number; count: number; bounds: { min: Vec3; max: Vec3 } }[] = []
   let last: { camera: Camera; timeMs: number } | null = null
   let decals: { photo: Rect; sign: Rect } = { photo: [0, 0, 1, 1], sign: [0, 0, 1, 1] }
+  const letterFrame = (frame: LetterFrame) => [Math.cos(frame.turn), Math.sin(frame.turn), frame.width, frame.height]
   let photoUv: readonly [number, number, number, number] = [1, 1, 0, 0]
   let doorHinge: Vec3 = [0, 0, 0]
 
@@ -230,16 +256,26 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
       gl.uniform4f(sceneU.uPhotoRect, decals.photo[0], decals.photo[1], decals.photo[2], decals.photo[3])
       gl.uniform4f(sceneU.uPhotoUv, photoUv[0], photoUv[1], photoUv[2], photoUv[3])
       gl.uniform4f(sceneU.uSignRect, decals.sign[0], decals.sign[1], decals.sign[2], decals.sign[3])
+      gl.uniform1f(sceneU.uHasLetters, letters !== null && lettering !== null ? 1 : 0)
+      if (letters !== null && lettering !== null) {
+        const faces = [lettering.board, lettering.doorSign]
+        const rows = letters.rows
+        gl.uniform3fv(sceneU.uLetterCenter, new Float32Array(faces.flatMap((face) => [face.center[0], face.center[1], face.center[2]])))
+        gl.uniform4fv(sceneU.uLetterFrame, new Float32Array(faces.flatMap(letterFrame)))
+        gl.uniform2fv(sceneU.uLetterRow, new Float32Array([0, 1].flatMap((i) => [rows[i]?.v0 ?? 0, rows[i]?.vHeight ?? 0])))
+      }
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, photo ?? blank)
       gl.activeTexture(gl.TEXTURE1)
       gl.bindTexture(gl.TEXTURE_2D, signText ?? blank)
+      gl.activeTexture(gl.TEXTURE2)
+      gl.bindTexture(gl.TEXTURE_2D, letters?.texture ?? blank)
       gl.activeTexture(gl.TEXTURE0)
       gl.bindVertexArray(sceneVao)
       gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0)
     }
 
-    if (ranges.length > 0) {
+    if (ranges.length > 0 || bulbCount > 0) {
       gl.depthMask(false)
       gl.useProgram(particles)
       gl.uniform4fv(particleU.uState, state)
@@ -247,6 +283,12 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
       gl.uniform1f(particleU.uTime, time)
       const focal = 1 / Math.tan((camera.fov * Math.PI) / 360)
       gl.uniform1f(particleU.uPixelScale, (canvas.height / 2) * focal)
+      if (bulbCount > 0) {
+        gl.uniform1i(particleU.uKind, BULB_KIND)
+        gl.uniform3fv(particleU.uColors, flat(BULB_COLORS))
+        gl.bindVertexArray(bulbVao)
+        gl.drawArrays(gl.POINTS, 0, bulbCount)
+      }
       gl.bindVertexArray(particleVao)
       for (const range of ranges) {
         gl.uniform1i(particleU.uKind, KIND_INDEX[range.kind])
@@ -279,7 +321,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
       fog = [near, far]
     },
     setDecals(next) {
-      decals = next
+      decals = { photo: next.photo, sign: next.sign ?? [0, 0, 1, 1] }
+    },
+    setLettering(frames) {
+      lettering = frames
     },
     setDoorHinge(hinge) {
       doorHinge = hinge
@@ -291,6 +336,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
     },
     setSignText(texture) {
       signText = texture
+    },
+    setLetters(next) {
+      if (letters !== null && letters.texture !== next?.texture && !gl.isContextLost()) gl.deleteTexture(letters.texture)
+      letters = next
     },
     setParticles(batches) {
       const total = batches.reduce((n, batch) => n + batch.data.length, 0)
@@ -305,6 +354,12 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, particleVbo)
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+    },
+    setBulbs(bulbs) {
+      bulbCount = bulbs === null ? 0 : bulbs.length / PARTICLE_STRIDE
+      if (bulbs === null) return
+      gl.bindBuffer(gl.ARRAY_BUFFER, bulbVbo)
+      gl.bufferData(gl.ARRAY_BUFFER, bulbs, gl.STATIC_DRAW)
     },
     render(camera, timeMs) {
       if (gl.isContextLost()) return
@@ -345,6 +400,8 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
       gl.deleteBuffer(sceneVbo)
       gl.deleteBuffer(sceneIbo)
       gl.deleteBuffer(particleVbo)
+      gl.deleteBuffer(bulbVbo)
+      gl.deleteVertexArray(bulbVao)
       gl.deleteVertexArray(skyVao)
       gl.deleteVertexArray(sceneVao)
       gl.deleteVertexArray(particleVao)
@@ -354,6 +411,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
       gl.deleteTexture(blank)
       if (photo !== null) gl.deleteTexture(photo)
       if (signText !== null) gl.deleteTexture(signText)
+      if (letters !== null) gl.deleteTexture(letters.texture)
     },
   }
 }

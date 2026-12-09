@@ -12,12 +12,15 @@
  * camera looks in from the front right:
  *   house 13 × 7 at the origin · carport on its right end · driveway down to
  *   the street at x 8.5 · sidewalk at z 11 · maple at x -9.3, z 6.2 ·
- *   tall trees and a spruce behind · hills and clouds far behind
+ *   the "Welcome to your" sign on the lawn by the sidewalk at x 1.6, z 8.6,
+ *   turned to face the walk's first view · the "Auntie's Tykes" sign hanging
+ *   on the front door · tall trees and a spruce behind · hills and clouds
  */
-import { restCamera, yardCamera } from '../camera.ts'
-import { beam, blob, box, cone, cylinder, ellipseShadow, gableRoof, merge, patch, seeded, TAG, type MeshPart } from '../geometry.ts'
+import { restCamera, YARD_KEYFRAMES, yardCamera } from '../camera.ts'
+import { beam, blob, box, cone, cylinder, ellipseShadow, gableRoof, merge, patch, plaque, seeded, TAG, turnY, type MeshPart } from '../geometry.ts'
 import { PALETTE } from '../palette.ts'
-import type { SceneSpec } from '../sceneSpec.ts'
+import type { LetterFrame, SceneSpec } from '../sceneSpec.ts'
+import { LightString } from '../stringLights.ts'
 import type { Rgb, Vec3 } from '../types.ts'
 
 interface Piece {
@@ -41,7 +44,17 @@ export const YARD_LAYOUT = Object.freeze({
   driveway: { x: 8.5, width: 3.2 },
   sidewalkZ: 11,
   maple: [-9.3, 0, 6.2] as Vec3,
+  /** The yard sign: where its two posts stand (between them), its board's size and height. */
+  yardSign: { x: 1.6, z: 8.6, width: 3.0, height: 0.75, bottom: 0.6 },
+  /** The sign hanging on the front door: its plaque's size and middle height. */
+  doorSign: { width: 0.74, height: 0.3, y: 1.75 },
 })
+
+/** The turn (as turnY) that faces a sign at (x, z) toward the walk's first view, so it reads from the start. */
+export function facingStart(x: number, z: number): number {
+  const eye = YARD_KEYFRAMES[0]?.eye ?? [0, 0, 1]
+  return Math.atan2(eye[0] - x, eye[2] - z)
+}
 
 export function buildYard(seed: number): SceneSpec {
   const L = YARD_LAYOUT
@@ -150,6 +163,18 @@ export function buildYard(seed: number): SceneSpec {
   add(box([1.7, 0.22, 1.0], [door.x, 0.11, FRONT + 0.5]), PALETTE.sidewalk)
   add(box([1.7, 0.11, 0.38], [door.x, 0.055, FRONT + 1.19]), PALETTE.sidewalk)
 
+  // The sign hanging on the door, on a ribbon from a nail near the top. It
+  // swings open with the door (TAG.doorSign; the ribbon and nail ride TAG.door).
+  const ds = L.doorSign
+  const doorFace = FRONT + 0.15
+  const doorSignCenter: Vec3 = [door.x, ds.y, doorFace + 0.03]
+  add(plaque(ds.width, ds.height, 0.08, 0.03, 4, doorSignCenter), PALETTE.signBoard, TAG.doorSign)
+  const nail: Vec3 = [door.x, 2.12, doorFace + 0.02]
+  for (const side of [-1, 1]) {
+    add(beam([door.x + side * (ds.width / 2 - 0.1), ds.y + ds.height / 2 - 0.02, doorFace + 0.025], nail, 0.022), PALETTE.ribbon, TAG.door)
+  }
+  add(box([0.05, 0.05, 0.03], nail), PALETTE.ribbon, TAG.door)
+
   // The mailbox on the wall right of the door, with its little flag.
   const mailbox: Vec3 = [door.x + 0.95, 1.6, FRONT + 0.09]
   add(box([0.34, 0.42, 0.16], mailbox), PALETTE.mailbox)
@@ -189,7 +214,11 @@ export function buildYard(seed: number): SceneSpec {
   add(beam([railX, 0.12, -1.25], [railX, 0.12, FRONT + 0.35], 0.06), PALETTE.trim)
 
   /* ------------------------- hedges and ground cover ---------------------- */
+  // Where the bushes and the maple's limbs are, for the string lights (no random draws).
+  const shrubs: [number, Vec3][] = []
+  const limbs: [Vec3, Vec3][] = []
   const shrub = (radius: number, at: Vec3) => {
+    shrubs.push([radius, at])
     add(blob(radius, 1, Math.floor(random() * 1e6), 0.8, at), PALETTE.boxwood)
     add(blob(radius * 0.72, 1, Math.floor(random() * 1e6), 0.5, [at[0], at[1] + radius * 0.42, at[2]]), PALETTE.snow, TAG.snowCap)
   }
@@ -216,6 +245,7 @@ export function buildYard(seed: number): SceneSpec {
       const angle = (k / 5) * Math.PI * 2 + top[0]
       const end: Vec3 = [top[0] + Math.cos(angle) * 2.0, mapleTop - 0.4 + random() * 0.6, top[2] + Math.sin(angle) * 1.8]
       branch(top, end, thickness * 0.55)
+      limbs.push([top, end])
       const twig: Vec3 = [end[0] + Math.cos(angle) * 0.8, end[1] + 0.35, end[2] + Math.sin(angle) * 0.7]
       branch(end, twig, thickness * 0.3)
     }
@@ -276,11 +306,55 @@ export function buildYard(seed: number): SceneSpec {
     add(cone(radius * 0.8, 2.6 * 0.6, 10, [spruce[0], baseY + 2.6 * 0.42 + 0.03, spruce[2]]), PALETTE.snow, TAG.snowCap)
   }
 
-  /* ----------------- the open/closed sign (section 3 replaces it) ---------- */
-  const sign: Vec3 = [-1.15, 1.25, 7.95]
-  add(box([0.12, 1.2, 0.12], [sign[0], 0.6, sign[2] - 0.06]), PALETTE.trunk)
-  add(box([1.3, 0.42, 0.08], sign), PALETTE.sign, TAG.sign)
-  add(ellipseShadow(0.8, 0.4, 0.013, [sign[0], 0, sign[2]]), PALETTE.grassShade, TAG.shadow)
+  /* ------------- the yard sign by the sidewalk: "Welcome to your" ---------- */
+  // Two white posts and a framed board, turned to face the walk's first view.
+  const ys = L.yardSign
+  const turn = facingStart(ys.x, ys.z)
+  const signPivot: Vec3 = [ys.x, 0, ys.z]
+  const boardCenter: Vec3 = [ys.x, ys.bottom + ys.height / 2, ys.z]
+  const turned = (part: MeshPart, color: Rgb, tag: number = TAG.solid) => add(turnY(part, turn, signPivot), color, tag)
+  for (const side of [-1, 1]) {
+    turned(box([0.12, ys.bottom + ys.height + 0.14, 0.12], [ys.x + side * (ys.width / 2 - 0.25), (ys.bottom + ys.height + 0.14) / 2, ys.z - 0.1]), PALETTE.signBoard)
+  }
+  turned(box([ys.width + 0.12, ys.height + 0.12, 0.05], [boardCenter[0], boardCenter[1], ys.z - 0.04]), PALETTE.shutter)
+  turned(box([ys.width, ys.height, 0.08], boardCenter), PALETTE.signBoard, TAG.board)
+  turned(box([ys.width + 0.1, 0.05, 0.16], [ys.x, ys.bottom + ys.height + 0.085, ys.z - 0.02]), PALETTE.snow, TAG.snowCap)
+  turned(ellipseShadow(1.7, 0.45, 0.013, [ys.x, 0, ys.z]), PALETTE.grassShade, TAG.shadow)
+  const lettering: { board: LetterFrame; doorSign: LetterFrame } = {
+    board: { center: boardCenter, turn, width: ys.width, height: ys.height },
+    doorSign: { center: doorSignCenter, turn: 0, width: ds.width, height: ds.height },
+  }
+  const ahead = (from: Vec3, by: number): Vec3 => [from[0] + Math.sin(turn) * by, from[1], from[2] + Math.cos(turn) * by]
+
+  /* ---------------- the string lights (shown 12-01 through 01-06) ---------- */
+  const lights = new LightString(seed * 313 + 7)
+  // Along the front eave, scalloped between hooks, and along the ridge.
+  lights.line([roofX - wx + 0.15, HOUSE.height - 0.16, wz + 0.1], [roofX + wx - 0.15, HOUSE.height - 0.16, wz + 0.1], 0.3, 0.07)
+  lights.line([roofX - wx + 0.15, ridge + 0.07, 0], [roofX + wx - 0.15, ridge + 0.07, 0], 0.4)
+  // Round the door: under the awning's valance, down the frame's right side, and wound through the ivy.
+  lights.line([door.x - awningWidth / 2 + 0.05, 2.0, FRONT + 0.83], [door.x + awningWidth / 2 - 0.05, 2.0, FRONT + 0.83], 0.18, 0.04, 0.45)
+  lights.line([door.x + door.width / 2 + 0.14, 0.4, FRONT + 0.1], [door.x + door.width / 2 + 0.14, 2.0, FRONT + 0.1], 0.2)
+  lights.wrap([door.x - 0.82, 0.35, FRONT + 0.14], [door.x - 0.82, 2.5, FRONT + 0.14], 0.3, 0.17)
+  // Round the bay window and the triple window.
+  const bayZ = bayFront + 0.07
+  lights.loop([[bay.x - bay.width / 2 - 0.02, 0.95, bayZ], [bay.x + bay.width / 2 + 0.02, 0.95, bayZ], [bay.x + bay.width / 2 + 0.02, 2.42, bayZ], [bay.x - bay.width / 2 - 0.02, 2.42, bayZ]], 0.24)
+  lights.loop([[tw.x - 1.5, 0.98, FRONT + 0.12], [tw.x + 1.5, 0.98, FRONT + 0.12], [tw.x + 1.5, 2.33, FRONT + 0.12], [tw.x - 1.5, 2.33, FRONT + 0.12]], 0.24)
+  // Up the carport post by the driveway.
+  lights.spiral([cp.x1 - 0.15, 0.15, FRONT + 0.4], HOUSE.height - 0.2, 0.15, 0.1)
+  // Through her maple: up both trunks and out along the main limbs.
+  for (const [top] of mapleTrunks) lights.wrap([maple[0], 0.35, maple[2]], top, 0.24, 0.2)
+  for (const [from, to] of limbs) lights.wrap(from, to, 0.12, 0.26)
+  // Over every bush.
+  for (const [radius, at] of shrubs) lights.drape(at, radius, 0.8)
+  // Round the yard sign's frame, just in front of it.
+  const signRight: Vec3 = [Math.cos(turn), 0, -Math.sin(turn)]
+  const onSign = (u: number, v: number): Vec3 => {
+    const front = ahead(boardCenter, 0.08)
+    return [front[0] + signRight[0] * u, front[1] + v, front[2] + signRight[2] * u]
+  }
+  const hw = ys.width / 2 + 0.13
+  const hh = ys.height / 2 + 0.13
+  lights.loop([onSign(-hw, -hh), onSign(hw, -hh), onSign(hw, hh), onSign(-hw, hh)], 0.2)
 
   /* -------------------------------- clouds -------------------------------- */
   for (const [x, y, z] of [[-9, 13.5, -26], [3, 15, -30], [12, 13, -24]] as const) {
@@ -297,8 +371,9 @@ export function buildYard(seed: number): SceneSpec {
     particleBounds: { min: [-16, 0, -6], max: [12, 10, 14] },
     decals: {
       photo: [photo.x - photo.width / 2, photo.y - photo.height / 2, photo.x + photo.width / 2, photo.y + photo.height / 2],
-      sign: [sign[0] - 0.65, sign[1] - 0.21, sign[0] + 0.65, sign[1] + 0.21],
     },
+    lettering,
+    lights: lights.done(),
     leafBounds: { min: [maple[0] - 5, 0, maple[2] - 4.6], max: [maple[0] + 5, mapleTop + 2.8, maple[2] + 4.6] },
     parallax: 0.4,
     anchors: {
@@ -308,7 +383,9 @@ export function buildYard(seed: number): SceneSpec {
       doorBottomRight: [door.x + door.width / 2, 0.25, FRONT + 0.15],
       mailbox,
       mailboxFlag: [mailbox[0] + 0.19, mailbox[1] + 0.12, mailbox[2] + 0.12],
-      sign,
+      // The middle of each sign's lettered face, just in front of it.
+      yardSign: ahead(boardCenter, 0.05),
+      doorSign: [doorSignCenter[0], doorSignCenter[1], doorSignCenter[2] + 0.02],
       tree: canopy,
       porchWall: [photo.x, photo.y, bayFront + 0.05],
       // Plain siding right of the bay (the missing-photo check), between two lines.
