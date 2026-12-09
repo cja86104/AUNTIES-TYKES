@@ -20,7 +20,7 @@ import {
   SKY_VERTEX,
 } from './shaders.ts'
 import type { LetterRow } from './lettering.ts'
-import type { LetterFrame } from './sceneSpec.ts'
+import { letteringFaces, type LetterFrame, type Lettering } from './sceneSpec.ts'
 import type { RenderState, Rgb, Tier, Vec3 } from './types.ts'
 
 export interface ParticleBatch {
@@ -41,15 +41,15 @@ export interface WorldRenderer {
   setBulbs(bulbs: Float32Array | null): void
   /** Where the photo frame and the open sign's face are (front-facing planes). */
   setDecals(next: { photo: Rect; sign?: Rect }): void
-  /** The yard sign's and the door sign's faces (null: the scene has none). */
-  setLettering(frames: { board: LetterFrame; doorSign: LetterFrame } | null): void
+  /** The lettered faces (null: the scene has none). */
+  setLettering(frames: Lettering | null): void
   /** The front door's hinge, for the door that swings open. */
   setDoorHinge(hinge: Vec3): void
   /** The porch-wall photo (null: the palette wall color shows). */
   setPhoto(texture: WebGLTexture | null, imageAspect: number): void
   /** The sign's lettering (null: a plain sign). */
   setSignText(texture: WebGLTexture | null): void
-  /** The yard sign's and door sign's words and their rows (null: plain faces). */
+  /** The signs' words and their texture rows (null: plain faces). */
   setLetters(letters: { texture: WebGLTexture; rows: readonly LetterRow[] } | null): void
   render(camera: Camera, timeMs: number): void
   resize(cssWidth: number, cssHeight: number, dpr: number): void
@@ -208,7 +208,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   let photo: WebGLTexture | null = null
   let signText: WebGLTexture | null = null
   let letters: { texture: WebGLTexture; rows: readonly LetterRow[] } | null = null
-  let lettering: { board: LetterFrame; doorSign: LetterFrame } | null = null
+  let lettering: Lettering | null = null
 
   let indexCount = 0
   let state: Float32Array = new Float32Array(RENDER_STATE_LENGTH)
@@ -258,11 +258,11 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
       gl.uniform4f(sceneU.uSignRect, decals.sign[0], decals.sign[1], decals.sign[2], decals.sign[3])
       gl.uniform1f(sceneU.uHasLetters, letters !== null && lettering !== null ? 1 : 0)
       if (letters !== null && lettering !== null) {
-        const faces = [lettering.board, lettering.doorSign]
+        const faces = letteringFaces(lettering)
         const rows = letters.rows
         gl.uniform3fv(sceneU.uLetterCenter, new Float32Array(faces.flatMap((face) => [face.center[0], face.center[1], face.center[2]])))
         gl.uniform4fv(sceneU.uLetterFrame, new Float32Array(faces.flatMap(letterFrame)))
-        gl.uniform2fv(sceneU.uLetterRow, new Float32Array([0, 1].flatMap((i) => [rows[i]?.v0 ?? 0, rows[i]?.vHeight ?? 0])))
+        gl.uniform2fv(sceneU.uLetterRow, new Float32Array(faces.flatMap((_, i) => [rows[i]?.v0 ?? 0, rows[i]?.vHeight ?? 0])))
       }
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, photo ?? blank)

@@ -64,6 +64,15 @@ owner wants both) and the Parent Login button turns shutter navy (`navy` button
 variant, color token `navy`); with it off the nav is unchanged. A "Walk up to
 the door" pill fixed to the foot of the screen tells visitors the yard is a
 walk (clicking it scrolls one screen) and fades as soon as the walk starts.
+**Builder credit (Allen Code Co., with the client's permission, 2026-12-09),
+world on only:** a small contractor-style lawn sign past the driveway
+(`YARD_LAYOUT.builderSign`, near-black panel, Allen Code Co. orange
+`rainbow.orange`, words in `lettering.ts` `BUILDER_CREDIT`) is a link over the
+scene, and a "Designed & built by Allen Code Co." pill sits in the corner while
+the yard fills the screen. Both open
+`https://allencodeco.com/?utm_source=auntiestykes.com&utm_medium=referral&utm_campaign=tykes-world`
+in a new tab (`BUILDER_URL` in `LandingWorld.tsx`). Nothing is credited with
+the world off.
 The walk camera sets `fitAspect`, so on a phone held upright the view widens
 (up to 80°) to keep the sign and the house in frame.
 String lights (owner's call, 2026-12-09) twinkle hanging along the front eave

@@ -88,13 +88,15 @@ function loadLetterFont(): Promise<void> {
     await Promise.all([
       document.fonts.load(`700 96px ${LETTER_FONT_FAMILY}`).catch(() => undefined),
       document.fonts.load(`600 48px ${LETTER_FONT_FAMILY}`).catch(() => undefined),
+      // The builder's sign uses the site's own Inter where the page has it.
+      document.fonts.load('600 48px Inter').catch(() => undefined),
     ])
   })
   return letterFont
 }
 
 /**
- * The Yard's two signs' words (lettering.ts), one row per face, colored on
+ * The Yard's signs' words (lettering.ts), one row per face, colored on
  * clear. `aspects` is each face's width ÷ height, in LETTERING's order. If
  * Fraunces cannot load, the browser's serif is used. The colors are
  * premultiplied by coverage.
@@ -115,25 +117,48 @@ export async function letteringTexture(
     context.clearRect(0, 0, width, height)
     context.textAlign = 'left'
     context.textBaseline = 'middle'
-    const fontAt = (px: number, weight = 700) => `${weight} ${px}px ${LETTER_FONT_FAMILY}, Georgia, 'Times New Roman', serif`
+    const fontAt = (px: number, weight = 700, family: 'serif' | 'sans' = 'serif') =>
+      family === 'serif'
+        ? `${weight} ${px}px ${LETTER_FONT_FAMILY}, Georgia, 'Times New Roman', serif`
+        : `${weight} ${px}px Inter, 'Segoe UI', Arial, sans-serif`
+    const fit = width * 0.86
     rows.forEach((row, i) => {
       const face = LETTERING[i]
       if (face === undefined) return
-      const fit = width * 0.86
-      if (face.paragraph) {
+      if (face.kind === 'paragraph') {
         // A paragraph: wrapped and centred, as big as the face allows.
-        const run = face.runs[0]
-        if (run === undefined) return
         const leading = 1.28
-        const { size, lines } = fitParagraph(run.text, fit, row.height * 0.84, row.height * 0.2, leading, (line, px) => {
+        const { size, lines } = fitParagraph(face.run.text, fit, row.height * 0.84, row.height * 0.2, leading, (line, px) => {
           context.font = fontAt(px, 600)
           return context.measureText(line).width
         })
         context.font = fontAt(size, 600)
         context.textAlign = 'center'
-        context.fillStyle = cssColor(run.color)
+        context.fillStyle = cssColor(face.run.color)
         const first = row.top + row.height / 2 - ((lines.length - 1) * size * leading) / 2
         lines.forEach((line, k) => context.fillText(line, width / 2, first + k * size * leading))
+        context.textAlign = 'left'
+        return
+      }
+      if (face.kind === 'stack') {
+        // Lines of their own sizes, centred as a block; a line too wide shrinks alone.
+        const gap = 1.3
+        const total = face.lines.reduce((sum, line) => sum + line.size * row.height * gap, 0)
+        let y = row.top + (row.height - total) / 2
+        context.textAlign = 'center'
+        for (const line of face.lines) {
+          let px = line.size * row.height
+          context.font = fontAt(px, line.weight, line.family)
+          const natural = context.measureText(line.text).width
+          if (natural > fit) {
+            px *= fit / natural
+            context.font = fontAt(px, line.weight, line.family)
+          }
+          const step = line.size * row.height * gap
+          context.fillStyle = cssColor(line.color)
+          context.fillText(line.text, width / 2, y + step / 2)
+          y += step
+        }
         context.textAlign = 'left'
         return
       }
@@ -147,12 +172,12 @@ export async function letteringTexture(
         size *= fit / natural
         context.font = fontAt(size)
       }
-      const gap = context.measureText(' ').width
+      const space = context.measureText(' ').width
       let x = (width - measure()) / 2
       for (const run of runs) {
         context.fillStyle = cssColor(run.color)
         context.fillText(run.text, x, row.top + row.height * 0.52)
-        x += context.measureText(run.text).width + gap
+        x += context.measureText(run.text).width + space
       }
     })
     // Premultiplied, so the letters' soft edges blend cleanly at every mip level.

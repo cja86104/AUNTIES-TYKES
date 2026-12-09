@@ -151,6 +151,25 @@ test('landing B: a "Walk up to the door" hint starts the walk and fades once it 
   await expect(hint).toHaveCount(0)
 })
 
+test('landing B: the builder credit and lawn sign link to allencodeco.com in a new tab', async ({ page }) => {
+  await page.goto('/?world=1&variant=b')
+  await waitForWorld(page)
+  const links = page.locator('a[href^="https://allencodeco.com/"]')
+  await expect(links).toHaveCount(2)
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link).toHaveAttribute('rel', 'noopener')
+    await expect(link).toHaveAccessibleName(/Allen Code Co\./)
+  }
+  await expect(page.getByRole('link', { name: /Designed & built by Allen Code Co\./ }).first()).toBeVisible()
+})
+
+test('landing, world off: no builder credit anywhere', async ({ page }) => {
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('a[href^="https://allencodeco.com/"]')).toHaveCount(0)
+})
+
 test('landing B: the yard stays pinned for the whole walk (no blank screens)', async ({ page }) => {
   await page.goto('/?world=1&variant=b')
   await waitForWorld(page)

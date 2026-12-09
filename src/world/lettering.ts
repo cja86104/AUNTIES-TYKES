@@ -1,10 +1,11 @@
 /**
- * The words painted on the Yard's two signs (owner's requests, 2026-12-09):
- * the yard sign by the sidewalk says "Auntie's Tykes" in the wordmark's pink,
- * and the sign hanging on the front door carries the welcome paragraph in the
- * shutters' navy. Both are in Fraunces, used only here. Pure.
+ * The words painted on the Yard's signs (2026-12-09): the yard sign by the
+ * sidewalk says "Auntie's Tykes" in the wordmark's pink and the sign hanging on
+ * the front door carries the welcome paragraph in the shutters' navy, both in
+ * Fraunces (used only here); the builder's lawn sign by the driveway credits
+ * Allen Code Co. (with the client's permission) in a plain sans. Pure.
  *
- * One texture holds both faces, one row each, the yard sign on top. Each row
+ * One texture holds every face, one row each, in LETTERING's order. Each row
  * has its face's own width ÷ height so the letters are never stretched.
  */
 import { PALETTE } from './palette.ts'
@@ -15,20 +16,44 @@ export interface LetterRun {
   color: Rgb
 }
 
-/** One face's words: a single line of runs, or a paragraph wrapped to fit. */
-export interface LetterFace {
-  runs: readonly LetterRun[]
-  paragraph: boolean
+/** One line of a stacked face: its words, color, typeface and share of the face's height. */
+export interface StackLine {
+  text: string
+  color: Rgb
+  /** The line's letter height as a share of the face's height. */
+  size: number
+  family: 'serif' | 'sans'
+  weight: 600 | 700 | 800
 }
+
+/**
+ * One face's words: a single line of runs, a paragraph wrapped to fit, or a
+ * stack of lines in different sizes (the builder's sign).
+ */
+export type LetterFace =
+  | { kind: 'line'; runs: readonly LetterRun[] }
+  | { kind: 'paragraph'; run: LetterRun }
+  | { kind: 'stack'; lines: readonly StackLine[] }
 
 /** The landing's welcome paragraph, word for word (also in HeroText for screen readers). */
 export const WELCOME_PARAGRAPH =
   "This is your Family's spot to check in anytime to see the menu, materials list, events, photos and a way to reach me all in one place."
 
-/** The two faces' words, in the order of the texture's rows. */
+/** The builder's credit, word for word (also the lawn sign's link label). */
+export const BUILDER_CREDIT = { line: 'Designed & built by', name: 'Allen Code Co.', site: 'allencodeco.com' } as const
+
+/** The three faces' words, in the order of the texture's rows: yard sign, door sign, builder's sign. */
 export const LETTERING: readonly LetterFace[] = Object.freeze([
-  { runs: [{ text: "Auntie's Tykes", color: PALETTE.wordPink }], paragraph: false },
-  { runs: [{ text: WELCOME_PARAGRAPH, color: PALETTE.shutter }], paragraph: true },
+  { kind: 'line', runs: [{ text: "Auntie's Tykes", color: PALETTE.wordPink }] },
+  { kind: 'paragraph', run: { text: WELCOME_PARAGRAPH, color: PALETTE.shutter } },
+  {
+    kind: 'stack',
+    lines: [
+      { text: BUILDER_CREDIT.line, color: PALETTE.trim, size: 0.15, family: 'sans', weight: 600 },
+      { text: BUILDER_CREDIT.name, color: PALETTE.builderOrange, size: 0.3, family: 'sans', weight: 800 },
+      { text: BUILDER_CREDIT.site, color: PALETTE.trim, size: 0.14, family: 'sans', weight: 600 },
+    ],
+  },
 ])
 
 /**

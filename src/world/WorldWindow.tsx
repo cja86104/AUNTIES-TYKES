@@ -13,8 +13,10 @@ import { useWorldMode } from './useWorldMode.ts'
 export interface WorldHotspot {
   corners: readonly [string, string]
   label: string
+  /** An app route, or with `external` a full URL that opens in a new tab. */
   to: string
   door?: boolean
+  external?: boolean
 }
 
 /** Framing beside a text panel: see WorldHost.setFraming. */
@@ -174,24 +176,40 @@ export default function WorldWindow({ side, scene, layout, fill = false, progres
         </p>
       )}
       {status === 'ready' &&
-        hotspots?.map((hotspot, i) => (
-          <Link
-            key={hotspot.to}
-            to={hotspot.to}
-            aria-label={hotspot.label}
-            title={hotspot.label}
-            ref={(element) => {
-              pins.current[i] = element
-            }}
-            style={{ visibility: 'hidden' }}
-            onClick={(event) => go(hotspot, event)}
-            onPointerEnter={() => ajar(hotspot, 0.12)}
-            onPointerLeave={() => ajar(hotspot, 0)}
-            onFocus={() => ajar(hotspot, 0.12)}
-            onBlur={() => ajar(hotspot, 0)}
-            className="absolute cursor-pointer rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white"
-          />
-        ))}
+        hotspots?.map((hotspot, i) =>
+          hotspot.external === true ? (
+            <a
+              key={hotspot.to}
+              href={hotspot.to}
+              target="_blank"
+              rel="noopener"
+              aria-label={hotspot.label}
+              title={hotspot.label}
+              ref={(element) => {
+                pins.current[i] = element
+              }}
+              style={{ visibility: 'hidden' }}
+              className="absolute cursor-pointer rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white"
+            />
+          ) : (
+            <Link
+              key={hotspot.to}
+              to={hotspot.to}
+              aria-label={hotspot.label}
+              title={hotspot.label}
+              ref={(element) => {
+                pins.current[i] = element
+              }}
+              style={{ visibility: 'hidden' }}
+              onClick={(event) => go(hotspot, event)}
+              onPointerEnter={() => ajar(hotspot, 0.12)}
+              onPointerLeave={() => ajar(hotspot, 0)}
+              onFocus={() => ajar(hotspot, 0.12)}
+              onBlur={() => ajar(hotspot, 0)}
+              className="absolute cursor-pointer rounded-md focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-white"
+            />
+          ),
+        )}
     </div>
   )
 }

@@ -17,6 +17,16 @@ export interface LetterFrame {
   height: number
 }
 
+/** The scene's lettered faces, in lettering.ts LETTERING's order. */
+export interface Lettering {
+  board: LetterFrame
+  doorSign: LetterFrame
+  builderSign: LetterFrame
+}
+
+/** The faces in texture-row order. */
+export const letteringFaces = (lettering: Lettering): LetterFrame[] => [lettering.board, lettering.doorSign, lettering.builderSign]
+
 export interface SceneSpec {
   buffer: SceneBuffer
   /** Where the camera rests. */
@@ -33,8 +43,8 @@ export interface SceneSpec {
   parallax: number
   /** Front-facing rectangles for the photo and the open sign's lettering (x0, y0, x1, y1). */
   decals?: { photo: readonly [number, number, number, number]; sign?: readonly [number, number, number, number] }
-  /** The two lettered faces (TAG.board, then TAG.doorSign), painted from one texture. */
-  lettering?: { board: LetterFrame; doorSign: LetterFrame }
+  /** The lettered faces (TAG.board, TAG.doorSign, TAG.builderSign), painted from one texture. */
+  lettering?: Lettering
   /** String-light bulbs, in the particle stride (stringLights.ts); shown only in the lights season. */
   lights?: Float32Array
   /** The front door that swings open when clicked: its hinge (left edge, at the wall). */

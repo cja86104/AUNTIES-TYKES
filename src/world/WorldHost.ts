@@ -25,7 +25,7 @@ import { transformPoint, viewProjectionFor, type Camera } from './matrix.ts'
 import { PARTICLE_KINDS, particleCounts, particleLayout } from './particles.ts'
 import { createWorldRenderer, type WorldRenderer } from './renderer.ts'
 import { letteringTexture, loadTexture, textTexture } from './texture.ts'
-import type { SceneBuilder, SceneSpec } from './sceneSpec.ts'
+import { letteringFaces, type SceneBuilder, type SceneSpec } from './sceneSpec.ts'
 import { seasonOn } from './season.ts'
 import { skyAt } from './sky.ts'
 import type { EasternNow, Layout, OpenState, SceneId, Side, Tier } from './types.ts'
@@ -277,12 +277,12 @@ async function loadPictures(renderer: WorldRenderer): Promise<void> {
 }
 
 /**
- * The yard sign's and the door sign's words, for one renderer (one context).
+ * The signs' words, for one renderer (one context).
  * Lettering that arrives after its context was replaced is dropped.
  */
 async function loadLettering(renderer: WorldRenderer, faces: NonNullable<SceneSpec['lettering']>): Promise<void> {
   const gl = renderer.gl
-  const letters = await letteringTexture(gl, [faces.board.width / faces.board.height, faces.doorSign.width / faces.doorSign.height])
+  const letters = await letteringTexture(gl, letteringFaces(faces).map((face) => face.width / face.height))
   if (runtime?.renderer === renderer && !gl.isContextLost()) renderer.setLetters(letters)
   else if (letters !== null && !gl.isContextLost()) gl.deleteTexture(letters.texture)
 }

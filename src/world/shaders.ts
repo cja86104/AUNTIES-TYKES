@@ -126,9 +126,9 @@ uniform vec4 uSignRect;
 uniform vec3 uSignInk;
 uniform sampler2D uLetters;
 uniform float uHasLetters;
-uniform vec3 uLetterCenter[2];
-uniform vec4 uLetterFrame[2];
-uniform vec2 uLetterRow[2];
+uniform vec3 uLetterCenter[3];
+uniform vec4 uLetterFrame[3];
+uniform vec2 uLetterRow[3];
 in vec3 vColor;
 in vec3 vNormal;
 in vec3 vWorld;
@@ -184,10 +184,11 @@ void main() {
         base = mix(base, uSignInk, ink);
       }
     }
-  } else if (tag == 15 || tag == 16) {
-    // The yard sign (15) and the door sign (16): words from the lettering
-    // texture, mapped in each face's own frame before the door swings.
-    int i = tag == 15 ? 0 : 1;
+  } else if (tag == 15 || tag == 16 || tag == 17) {
+    // The yard sign (15), the door sign (16) and the builder's sign (17):
+    // words from the lettering texture, mapped in each face's own frame
+    // before the door swings.
+    int i = tag - 15;
     if (tag == 16) base *= mix(0.98, 0.60, smoothstep(1.45, 2.25, vRest.y));
     vec4 frame = uLetterFrame[i];
     vec3 facing = vec3(frame.y, 0.0, frame.x);

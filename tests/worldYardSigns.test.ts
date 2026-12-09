@@ -10,6 +10,7 @@ import { describe, it } from 'node:test'
 import { YARD_KEYFRAMES } from '../src/world/camera.ts'
 import { box, plaque, STRIDE, TAG, turnY } from '../src/world/geometry.ts'
 import { cssColor, fitParagraph, LETTERING, letterRows, WELCOME_PARAGRAPH, wrapWords } from '../src/world/lettering.ts'
+import { letteringFaces } from '../src/world/sceneSpec.ts'
 import { transformPoint, viewProjectionFor } from '../src/world/matrix.ts'
 import { PALETTE } from '../src/world/palette.ts'
 import { buildYard, facingStart, YARD_LAYOUT as L } from '../src/world/scenes/yard.ts'
@@ -64,16 +65,18 @@ void describe('plaque and turnY', () => {
 })
 
 void describe('the lettering', () => {
-  void it("puts Auntie's Tykes in the wordmark pink on the yard sign and the welcome paragraph on the door", () => {
-    const [yardWords, doorWords] = LETTERING
-    assert.ok(yardWords !== undefined && doorWords !== undefined)
+  void it("puts Auntie's Tykes in the wordmark pink on the yard sign, the welcome paragraph on the door, and the credit on the builder's sign", () => {
+    const [yardWords, doorWords, builderWords] = LETTERING
+    assert.ok(yardWords?.kind === 'line' && doorWords?.kind === 'paragraph' && builderWords?.kind === 'stack')
     assert.deepStrictEqual(yardWords.runs.map((run) => run.text), ["Auntie's Tykes"])
-    assert.equal(yardWords.paragraph, false)
     assert.deepStrictEqual(yardWords.runs[0]?.color, PALETTE.wordPink)
     assert.equal(cssColor(PALETTE.wordPink), 'rgb(255, 19, 240)')
-    assert.deepStrictEqual(doorWords.runs.map((run) => run.text), [WELCOME_PARAGRAPH])
-    assert.equal(doorWords.paragraph, true)
+    assert.equal(doorWords.run.text, WELCOME_PARAGRAPH)
     assert.equal(WELCOME_PARAGRAPH, "This is your Family's spot to check in anytime to see the menu, materials list, events, photos and a way to reach me all in one place.")
+    assert.deepStrictEqual(builderWords.lines.map((line) => line.text), ['Designed & built by', 'Allen Code Co.', 'allencodeco.com'])
+    assert.deepStrictEqual(builderWords.lines[1]?.color, PALETTE.builderOrange)
+    assert.equal(cssColor(PALETTE.builderOrange), 'rgb(249, 115, 22)', 'Allen Code Co. orange, #f97316')
+    assert.ok(builderWords.lines.reduce((sum, line) => sum + line.size * 1.3, 0) <= 1, 'the stack fits its face')
   })
 
   void it('gives the yard sign a board that is neither white nor sky blue, dark enough for the pink to read', () => {
@@ -174,5 +177,43 @@ void describe('the door sign: the welcome paragraph', () => {
       assert.ok(at(i, 2) > L.front + 0.15, 'in front of the door')
     }
     assert.ok(yard.door !== undefined)
+  })
+})
+
+void describe("the builder's lawn sign: Allen Code Co.", () => {
+  const face = yard.lettering?.builderSign
+  void it('stands on the lawn past the driveway, off the sidewalk and the drive, smaller than her own sign', () => {
+    assert.ok(face !== undefined)
+    const parts = tagged(TAG.builderSign)
+    assert.ok(parts.length > 0)
+    for (const i of parts) {
+      assert.ok(at(i, 0) > L.driveway.x + L.driveway.width / 2 + 0.2, 'past the driveway')
+      assert.ok(at(i, 2) < L.sidewalkZ - 0.75, 'not on the sidewalk')
+    }
+    assert.ok(face.width * face.height < L.yardSign.width * L.yardSign.height * 0.6, "well under the size of the Auntie's Tykes sign")
+  })
+
+  void it('faces the first view and sits clear of her sign and the walk hint there', () => {
+    assert.ok(face !== undefined)
+    assert.ok(close(face.turn, facingStart(L.builderSign.x, L.builderSign.z)))
+    const screen = (point: readonly [number, number, number], aspect: number) => {
+      const c = transformPoint(viewProjectionFor(yard.cameraAt?.(0) ?? yard.camera, aspect), point)
+      return [(c[0] / c[3] + 1) / 2, (1 - c[1] / c[3]) / 2] as const
+    }
+    for (const aspect of [1440 / 810, 390 / 760]) {
+      const [x, y] = screen(face.center, aspect)
+      assert.ok(x > 0.05 && x < 0.95 && y > 0.05 && y < 0.85, `on screen and above the hint at ${aspect}: ${x}, ${y}`)
+      const board = yard.lettering?.board
+      assert.ok(board !== undefined)
+      const [bx] = screen(board.center, aspect)
+      assert.ok(Math.abs(x - bx) > 0.12, `apart from her sign at ${aspect}`)
+    }
+  })
+
+  void it('has a link area from its face corners, and its face is the texture’s third row', () => {
+    for (const name of ['builderSign', 'builderTopLeft', 'builderBottomRight']) assert.ok(yard.anchors[name] !== undefined, name)
+    assert.ok(yard.lettering !== undefined)
+    assert.equal(letteringFaces(yard.lettering).length, LETTERING.length)
+    assert.equal(letteringFaces(yard.lettering)[2], yard.lettering.builderSign)
   })
 })

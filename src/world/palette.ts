@@ -43,6 +43,7 @@ export const BASES = Object.freeze({
   rainbowRed: colors.rainbow.red,
   rainbowBlue: colors.rainbow.blue,
   rainbowPink: colors.rainbow.pink,
+  rainbowOrange: colors.rainbow.orange,
   white: '#FFFFFF',
 })
 
@@ -105,6 +106,10 @@ export const PALETTE = Object.freeze({
   bulbBlue: base('rainbowBlue'),
   bulbPink: base('rainbowPink'),
   bulbGreen: blend('brand', 'canvasBottom', 0.25),
+  /** The builder's lawn sign (Allen Code Co., with the client's permission): near-black panel, signature orange, white. */
+  builderPanel: blend('console', 'ink', 0.15),
+  builderOrange: base('rainbowOrange'),
+  builderStake: blend('ink', 'white', 0.55),
   // The tree
   trunk: mix(base('sunnyInk'), base('ink'), 0.35),
   canopyGreen: blend('brand', 'brandDeep', 0.3),
