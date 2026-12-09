@@ -1,7 +1,6 @@
 /**
  * The Yard's string lights (2026-12-09, the owner's request): little bulbs
- * hanging along the front eave, round the door, the bay and the triple
- * window, up the carport post, through her maple, over the bushes and round
+ * hanging along the front eave, up the carport post, through her maple, over the bushes and round
  * the yard sign. They show 12-01 through 01-06 (season.ts `lights`) and
  * twinkle, glowing brighter as the light goes. Pure.
  *

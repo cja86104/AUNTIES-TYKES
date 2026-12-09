@@ -67,13 +67,16 @@ walk (clicking it scrolls one screen) and fades as soon as the walk starts.
 The walk camera sets `fitAspect`, so on a phone held upright the view widens
 (up to 80°) to keep the sign and the house in frame.
 String lights (owner's call, 2026-12-09) twinkle hanging along the front eave
-(none up on the roof), round
-the door, bay and triple window, up the carport post, through the maple, over
+(none up on the roof, none round the door or the windows), up the carport post, through the maple, over
 the bushes and round the yard sign — **12-01 through 01-06 only**
 (`season.lights`), brighter at dusk. They are points drawn by the particle
 program (`src/world/stringLights.ts`, `spec.lights`), not scene geometry, so
 they cost no vertices. The no-holiday-words rule (`tests/worldGuards.ts`) still
 holds: call them string lights in code.
+`docs/previews/yard-night.html` is a one-file snapshot of the Yard at a
+December night (dusk/night buttons, the walk), built 2026-12-09 from the world
+code outside this repo for showing the owner. It is not rebuilt by any script
+here and goes stale as the world changes; it is not part of the app.
 After changing `src/lib/tokens.ts`, restart `npm run dev`: Tailwind reads the
 tokens through `tailwind.config`, which the running dev server does not reload. `PublicLayout` uses `overflow-x-clip`, never
 `overflow-x-hidden` — "hidden" breaks the walk-up's sticky stage.

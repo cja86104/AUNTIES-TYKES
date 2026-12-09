@@ -331,14 +331,7 @@ export function buildYard(seed: number): SceneSpec {
   const lights = new LightString(seed * 313 + 7)
   // Along the front eave, scalloped between hooks (none on the ridge: the owner's call).
   lights.line([roofX - wx + 0.15, HOUSE.height - 0.16, wz + 0.1], [roofX + wx - 0.15, HOUSE.height - 0.16, wz + 0.1], 0.3, 0.07)
-  // Round the door: under the awning's valance, down the frame's right side, and wound through the ivy.
-  lights.line([door.x - awningWidth / 2 + 0.05, 2.0, FRONT + 0.83], [door.x + awningWidth / 2 - 0.05, 2.0, FRONT + 0.83], 0.18, 0.04, 0.45)
-  lights.line([door.x + door.width / 2 + 0.14, 0.4, FRONT + 0.1], [door.x + door.width / 2 + 0.14, 2.0, FRONT + 0.1], 0.2)
-  lights.wrap([door.x - 0.82, 0.35, FRONT + 0.14], [door.x - 0.82, 2.5, FRONT + 0.14], 0.3, 0.17)
-  // Round the bay window and the triple window.
-  const bayZ = bayFront + 0.07
-  lights.loop([[bay.x - bay.width / 2 - 0.02, 0.95, bayZ], [bay.x + bay.width / 2 + 0.02, 0.95, bayZ], [bay.x + bay.width / 2 + 0.02, 2.42, bayZ], [bay.x - bay.width / 2 - 0.02, 2.42, bayZ]], 0.24)
-  lights.loop([[tw.x - 1.5, 0.98, FRONT + 0.12], [tw.x + 1.5, 0.98, FRONT + 0.12], [tw.x + 1.5, 2.33, FRONT + 0.12], [tw.x - 1.5, 2.33, FRONT + 0.12]], 0.24)
+  // None round the door or the windows (the owner's call: too many lights competing).
   // Up the carport post by the driveway.
   lights.spiral([cp.x1 - 0.15, 0.15, FRONT + 0.4], HOUSE.height - 0.2, 0.15, 0.1)
   // Through her maple: up both trunks and out along the main limbs.
