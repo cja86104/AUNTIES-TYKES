@@ -39,8 +39,9 @@ export function LandingStage() {
   }
   return (
     <section ref={stage} className="relative h-[500vh]">
-      <HeroText inScene />
+      {/* The pinned screen must stay the section's first child: useStageProgress measures the walk from it. */}
       <div className="sticky top-0 h-screen overflow-hidden">
+        <HeroText inScene />
         <WorldWindow side="landing" scene="yard" layout="full" fill progress={progress} hotspots={DOOR_HOTSPOT}>
           <HeroPhoto />
         </WorldWindow>

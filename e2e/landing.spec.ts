@@ -163,6 +163,11 @@ test('landing B: the yard stays pinned for the whole walk (no blank screens)', a
     expect(Math.abs(box?.y ?? 999), `canvas top at ${screens} screens`).toBeLessThan(2)
     expect(box?.height ?? 0).toBeGreaterThan(height - 2)
   }
+  // The walk has reached the door by the last pinned screen: the door is near the middle.
+  const door = await page.locator('[data-world] a[href="/login"]').boundingBox()
+  const width = page.viewportSize()?.width ?? 1440
+  expect(door, 'the door at the end of the walk').not.toBeNull()
+  expect(Math.abs((door?.x ?? 0) + (door?.width ?? 0) / 2 - width / 2), 'door centred').toBeLessThan(width * 0.15)
 })
 
 test('landing B: clicking the front door opens it, then goes to /login', async ({ page }) => {
