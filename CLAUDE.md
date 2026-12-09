@@ -68,8 +68,8 @@ walk (clicking it scrolls one screen) and fades as soon as the walk starts.
 world on only:** a small contractor-style lawn sign past the driveway
 (`YARD_LAYOUT.builderSign`, near-black panel, Allen Code Co. orange
 `rainbow.orange`, words in `lettering.ts` `BUILDER_CREDIT`) is a link over the
-scene, and a "Designed & built by Allen Code Co." pill sits in the corner while
-the yard fills the screen. Both open
+scene, and on wider screens (not phones) a "Designed & built by Allen Code Co."
+pill sits in the corner while the yard fills the screen. Both open
 `https://allencodeco.com/?utm_source=auntiestykes.com&utm_medium=referral&utm_campaign=tykes-world`
 in a new tab (`BUILDER_URL` in `LandingWorld.tsx`). Nothing is credited with
 the world off.

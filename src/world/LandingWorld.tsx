@@ -96,13 +96,13 @@ export function LandingStage() {
         </button>
       )}
       {onStage && (
-        // Above the walk hint on a phone, in the corner beside it on wider screens.
+        // Wider screens only (owner's call, 2026-12-09): on a phone the lawn sign carries the credit alone.
         <a
           href={BUILDER_URL}
           target="_blank"
           rel="noopener"
           aria-label={BUILDER_LABEL}
-          className="group fixed bottom-20 left-4 z-40 inline-flex items-center gap-1.5 rounded-full bg-console/85 px-3.5 py-2 text-xs text-white/80 shadow-raised backdrop-blur-sm transition-colors hover:bg-console hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rainbow-orange focus-visible:ring-offset-2 focus-visible:ring-offset-console sm:bottom-6 sm:left-6"
+          className="group fixed bottom-6 left-6 z-40 hidden items-center gap-1.5 rounded-full bg-console/85 px-3.5 py-2 text-xs text-white/80 shadow-raised backdrop-blur-sm transition-colors hover:bg-console hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rainbow-orange focus-visible:ring-offset-2 focus-visible:ring-offset-console sm:inline-flex"
           style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
         >
           {BUILDER_CREDIT.line} <span className="font-bold text-rainbow-orange">{BUILDER_CREDIT.name}</span>

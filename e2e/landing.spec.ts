@@ -151,7 +151,7 @@ test('landing B: a "Walk up to the door" hint starts the walk and fades once it 
   await expect(hint).toHaveCount(0)
 })
 
-test('landing B: the builder credit and lawn sign link to allencodeco.com in a new tab', async ({ page }) => {
+test('landing B: the builder credit and lawn sign link to allencodeco.com in a new tab (the pill not on phones)', async ({ page }, testInfo) => {
   await page.goto('/?world=1&variant=b')
   await waitForWorld(page)
   const links = page.locator('a[href^="https://allencodeco.com/"]')
@@ -161,7 +161,10 @@ test('landing B: the builder credit and lawn sign link to allencodeco.com in a n
     await expect(link).toHaveAttribute('rel', 'noopener')
     await expect(link).toHaveAccessibleName(/Allen Code Co\./)
   }
-  await expect(page.getByRole('link', { name: /Designed & built by Allen Code Co\./ }).first()).toBeVisible()
+  // The corner pill is the one with visible text; the lawn sign's link has none.
+  const pill = links.filter({ hasText: 'Allen Code Co.' })
+  if (testInfo.project.name === 'phone') await expect(pill).toBeHidden()
+  else await expect(pill).toBeVisible()
 })
 
 test('landing, world off: no builder credit anywhere', async ({ page }) => {
