@@ -5,30 +5,38 @@ import { Button } from './ui'
 
 /**
  * The approved hero text and buttons: unchanged, shared by both landing
- * variants. `inScene` (the walk-up, variant B): the headline is painted on the
- * yard sign and the front door, so it stays here for screen readers only, and
- * the buttons give way to the door itself and the nav (owner's call, 2026-12-09).
+ * variants. `inScene` (the walk-up, variant B): the words are painted on the
+ * yard sign and the door sign, so headline and paragraph stay here for screen
+ * readers only, and the buttons give way to the door itself and the nav
+ * (owner's call, 2026-12-09).
  */
 export function HeroText({ inScene = false }: { inScene?: boolean }) {
+  if (inScene) {
+    return (
+      <div className="sr-only">
+        <h1>Welcome to your Auntie's Tykes portal.</h1>
+        <p>
+          This is your Family's spot to check in anytime to see the menu, materials list, events, photos
+          and a way to reach me all in one place.
+        </p>
+      </div>
+    )
+  }
   return (
     <>
-      {inScene ? (
-        <h1 className="sr-only">Welcome to your Auntie's Tykes portal.</h1>
-      ) : (
-        <motion.h1
-          initial={{ opacity: 0, y: 22 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.06 }}
-          className="font-display text-4xl font-black leading-[1.1] tracking-tight sm:text-5xl"
-        >
-          <span className="text-rainbow-red rainbow-outline">Welcome</span>{' '}
-          <span className="text-rainbow-orange rainbow-outline">to</span>{' '}
-          <span className="text-rainbow-gold rainbow-outline">your</span>{' '}
-          <span className="text-[#FF13F0] rainbow-outline">Auntie's</span>{' '}
-          <span className="text-rainbow-blue rainbow-outline">Tykes</span>{' '}
-          <span className="text-rainbow-purple rainbow-outline">portal.</span>
-        </motion.h1>
-      )}
+      <motion.h1
+        initial={{ opacity: 0, y: 22 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.06 }}
+        className="font-display text-4xl font-black leading-[1.1] tracking-tight sm:text-5xl"
+      >
+        <span className="text-rainbow-red rainbow-outline">Welcome</span>{' '}
+        <span className="text-rainbow-orange rainbow-outline">to</span>{' '}
+        <span className="text-rainbow-gold rainbow-outline">your</span>{' '}
+        <span className="text-[#FF13F0] rainbow-outline">Auntie's</span>{' '}
+        <span className="text-rainbow-blue rainbow-outline">Tykes</span>{' '}
+        <span className="text-rainbow-purple rainbow-outline">portal.</span>
+      </motion.h1>
 
       <motion.p
         initial={{ opacity: 0, y: 22 }}
@@ -40,21 +48,19 @@ export function HeroText({ inScene = false }: { inScene?: boolean }) {
         and a way to reach me all in one place.
       </motion.p>
 
-      {!inScene && (
-        <motion.div
-          initial={{ opacity: 0, y: 22 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="mt-9 flex flex-wrap items-center gap-5"
-        >
-          <Button as={Link} to="/login" size="lg" variant="rainbow">
-            <LogIn size={17} /> Parent login
-          </Button>
-          <Button as={Link} to="/contact" size="lg" variant="tan">
-            Get in touch
-          </Button>
-        </motion.div>
-      )}
+      <motion.div
+        initial={{ opacity: 0, y: 22 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.2 }}
+        className="mt-9 flex flex-wrap items-center gap-5"
+      >
+        <Button as={Link} to="/login" size="lg" variant="rainbow">
+          <LogIn size={17} /> Parent login
+        </Button>
+        <Button as={Link} to="/contact" size="lg" variant="tan">
+          Get in touch
+        </Button>
+      </motion.div>
     </>
   )
 }

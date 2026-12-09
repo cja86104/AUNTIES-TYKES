@@ -5,7 +5,7 @@
  * and the app's data change the picture without rebuilding any geometry.
  */
 import { STRIDE, type SceneBuffer } from './geometry.ts'
-import { transformPoint, viewProjectionFor, type Camera } from './matrix.ts'
+import { effectiveFov, transformPoint, viewProjectionFor, type Camera } from './matrix.ts'
 import { PALETTE } from './palette.ts'
 import { PARTICLE_STRIDE, type ParticleKind } from './particles.ts'
 import { coverUv, type Rect } from './decals.ts'
@@ -281,7 +281,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
       gl.uniform4fv(particleU.uState, state)
       gl.uniformMatrix4fv(particleU.uViewProj, false, viewProj)
       gl.uniform1f(particleU.uTime, time)
-      const focal = 1 / Math.tan((camera.fov * Math.PI) / 360)
+      const focal = 1 / Math.tan((effectiveFov(camera, aspect) * Math.PI) / 360)
       gl.uniform1f(particleU.uPixelScale, (canvas.height / 2) * focal)
       if (bulbCount > 0) {
         gl.uniform1i(particleU.uKind, BULB_KIND)

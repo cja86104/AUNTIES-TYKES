@@ -1,6 +1,6 @@
 /**
  * The Yard's string lights (owner's request, 2026-12-09): up 12-01, down
- * after 01-06; bulbs on the eaves and ridge, the door and windows, the
+ * after 01-06; bulbs hanging along the front eave (none up on the roof), the door and windows, the
  * carport post, her maple, the bushes and the yard sign; warm white with
  * clear colors between. Run with `npm test`.
  */
@@ -61,7 +61,7 @@ void describe('the bulbs', () => {
   void it('are on each place she asked for', () => {
     const front = L.front
     assert.ok(bulbs.filter((b) => b.at[1] > L.house.height - 0.4 && b.at[1] < L.house.height && b.at[2] > front + 0.5).length > 40, 'the front eave')
-    assert.ok(bulbs.filter((b) => b.at[1] > L.house.height + L.house.rise).length > 30, 'the ridge')
+    assert.equal(bulbs.filter((b) => b.at[1] > L.house.height + 0.3 && Math.abs(b.at[2]) < L.front).length, 0, 'none up on the roof')
     assert.ok(near([L.carport.x1 - 0.15, 1.3, front + 0.4], 1.4) >= 15, 'the carport post by the driveway')
     assert.ok(near([L.door.x, 1.2, front + 0.3], 1.4) >= 15, 'round the door')
     assert.ok(near([L.bay.x, 1.7, front + 0.6], 1.8) >= 20, 'round the bay window')

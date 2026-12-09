@@ -1,14 +1,15 @@
 /**
- * The Yard's two lettered signs (owner's request, 2026-12-09): the open/closed
- * sign is gone; "Welcome to your" stands on the lawn by the sidewalk, turned
- * to the walk's first view, and "Auntie's Tykes" hangs on the front door.
+ * The Yard's two lettered signs (owner's requests, 2026-12-09): the open/closed
+ * sign is gone; "Auntie's Tykes" in the wordmark pink stands on the lawn by the
+ * sidewalk, turned to the walk's first view, and the welcome paragraph hangs on
+ * the front door.
  * Run with `npm test`.
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { YARD_KEYFRAMES } from '../src/world/camera.ts'
 import { box, plaque, STRIDE, TAG, turnY } from '../src/world/geometry.ts'
-import { cssColor, LETTERING, letterRows } from '../src/world/lettering.ts'
+import { cssColor, fitParagraph, LETTERING, letterRows, WELCOME_PARAGRAPH, wrapWords } from '../src/world/lettering.ts'
 import { transformPoint, viewProjectionFor } from '../src/world/matrix.ts'
 import { PALETTE } from '../src/world/palette.ts'
 import { buildYard, facingStart, YARD_LAYOUT as L } from '../src/world/scenes/yard.ts'
@@ -63,12 +64,35 @@ void describe('plaque and turnY', () => {
 })
 
 void describe('the lettering', () => {
-  void it('says the two lines, the yard sign in the shutters navy and the door in the wordmark colors', () => {
-    assert.deepStrictEqual(LETTERING.map((row) => row.map((run) => run.text).join(' ')), ['Welcome to your', "Auntie's Tykes"])
-    assert.deepStrictEqual(LETTERING[0]?.[0]?.color, PALETTE.shutter)
-    assert.deepStrictEqual(LETTERING[1]?.map((run) => run.color), [PALETTE.wordPink, PALETTE.wordBlue])
+  void it("puts Auntie's Tykes in the wordmark pink on the yard sign and the welcome paragraph on the door", () => {
+    const [yardWords, doorWords] = LETTERING
+    assert.ok(yardWords !== undefined && doorWords !== undefined)
+    assert.deepStrictEqual(yardWords.runs.map((run) => run.text), ["Auntie's Tykes"])
+    assert.equal(yardWords.paragraph, false)
+    assert.deepStrictEqual(yardWords.runs[0]?.color, PALETTE.wordPink)
     assert.equal(cssColor(PALETTE.wordPink), 'rgb(255, 19, 240)')
-    assert.equal(cssColor(PALETTE.wordBlue), 'rgb(47, 125, 225)')
+    assert.deepStrictEqual(doorWords.runs.map((run) => run.text), [WELCOME_PARAGRAPH])
+    assert.equal(doorWords.paragraph, true)
+    assert.equal(WELCOME_PARAGRAPH, "This is your Family's spot to check in anytime to see the menu, materials list, events, photos and a way to reach me all in one place.")
+  })
+
+  void it('gives the yard sign a board that is neither white nor sky blue, dark enough for the pink to read', () => {
+    // WCAG relative luminance and contrast ratio.
+    const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    const lum = (c: readonly number[]) => 0.2126 * lin(c[0] ?? 0) + 0.7152 * lin(c[1] ?? 0) + 0.0722 * lin(c[2] ?? 0)
+    assert.ok(lum(PALETTE.yardBoard) < 0.05, 'a dark board')
+    const ratio = (lum(PALETTE.wordPink) + 0.05) / (lum(PALETTE.yardBoard) + 0.05)
+    assert.ok(ratio >= 4, `the pink stands out: ${ratio.toFixed(2)}:1`)
+  })
+
+  void it('wraps a paragraph at spaces and shrinks it until it fits its box', () => {
+    const measure = (line: string) => line.length
+    assert.deepStrictEqual(wrapWords('aa bb cc dd', 5, measure), ['aa bb', 'cc dd'])
+    assert.deepStrictEqual(wrapWords('  long-word x ', 4, measure), ['long-word', 'x'])
+    const { size, lines } = fitParagraph(WELCOME_PARAGRAPH, 860, 700, 200, 1.28, (line, px) => line.length * px * 0.5)
+    assert.ok(lines.length * size * 1.28 <= 700)
+    assert.ok(lines.every((line) => line.length * size * 0.5 <= 860))
+    assert.equal(lines.join(' '), WELCOME_PARAGRAPH)
   })
 
   void it("stacks one row per face at that face's shape, the first on top of the flipped texture", () => {
@@ -83,7 +107,7 @@ void describe('the lettering', () => {
   })
 })
 
-void describe('the yard sign: "Welcome to your"', () => {
+void describe('the yard sign: "Auntie\'s Tykes"', () => {
   const board = yard.lettering?.board
   void it('has no open/closed sign any more', () => {
     assert.deepStrictEqual(tagged(TAG.sign), [])
@@ -108,10 +132,11 @@ void describe('the yard sign: "Welcome to your"', () => {
       const stone = [6.55 + (L.door.x - 6.55) * t, 7.65 - 2.55 * t * t]
       for (const i of parts) assert.ok(Math.hypot(at(i, 0) - (stone[0] ?? 0), at(i, 2) - (stone[1] ?? 0)) > 0.45, `clear of stone ${k}`)
     }
-    assert.ok(board.width >= 2.5 && board.center[1] - board.height / 2 >= 0.4, 'big, and up off the snow')
+    assert.ok(board.width >= 1.2 && board.width <= 1.8, 'yard-sign sized, not a billboard')
+    assert.ok(board.center[1] - board.height / 2 >= 0.4, 'up off the snow')
   })
 
-  void it('faces the walk’s first view, and is on screen beside the text panel there', () => {
+  void it('faces the walk’s first view, and is on screen there', () => {
     assert.ok(board !== undefined)
     const eye = YARD_KEYFRAMES[0]?.eye
     assert.ok(eye !== undefined)
@@ -120,11 +145,12 @@ void describe('the yard sign: "Welcome to your"', () => {
     const length = Math.hypot(toEye[0] ?? 0, toEye[1] ?? 0)
     const facing = [Math.sin(board.turn), Math.cos(board.turn)]
     assert.ok(((facing[0] ?? 0) * (toEye[0] ?? 0) + (facing[1] ?? 0) * (toEye[1] ?? 0)) / length > 0.999)
-    // The landing's first frame on a desktop: the picture slid right 0.29 for the panel (left third).
-    const camera = { ...(yard.cameraAt?.(0) ?? yard.camera), shiftX: 0.29, shiftY: 0 }
-    const c = transformPoint(viewProjectionFor(camera, 1440 / 810), board.center)
-    const x = (c[0] / c[3] + 1) / 2
-    assert.ok(c[3] > 0 && x > 0.36 && x < 0.9, `on screen right of the panel: ${x}`)
+    // The landing's first frame, desktop and phone.
+    for (const aspect of [1440 / 810, 390 / 760]) {
+      const c = transformPoint(viewProjectionFor(yard.cameraAt?.(0) ?? yard.camera, aspect), board.center)
+      const [x, y] = [c[0] / c[3], c[1] / c[3]]
+      assert.ok(c[3] > 0 && Math.abs(x) < 0.95 && Math.abs(y) < 0.95, `on screen at aspect ${aspect}: ${x}, ${y}`)
+    }
   })
 
   void it('has its lettered face pointing the way the frame says', () => {
@@ -135,7 +161,7 @@ void describe('the yard sign: "Welcome to your"', () => {
   })
 })
 
-void describe('the door sign: "Auntie\'s Tykes"', () => {
+void describe('the door sign: the welcome paragraph', () => {
   void it('hangs on the door, inside its edges, in front of its face', () => {
     const face = yard.lettering?.doorSign
     assert.ok(face !== undefined)
@@ -144,7 +170,7 @@ void describe('the door sign: "Auntie\'s Tykes"', () => {
     assert.ok(parts.length > 0)
     for (const i of parts) {
       assert.ok(Math.abs(at(i, 0) - L.door.x) < L.door.width / 2, 'inside the door')
-      assert.ok(at(i, 1) > 0.25 + 1.2 && at(i, 1) < 0.25 + L.door.height, 'in the door’s upper half')
+      assert.ok(at(i, 1) > 1.3 && at(i, 1) < 0.25 + L.door.height, 'above the knob, below the door’s top')
       assert.ok(at(i, 2) > L.front + 0.15, 'in front of the door')
     }
     assert.ok(yard.door !== undefined)

@@ -91,6 +91,8 @@ export const PALETTE = Object.freeze({
   sign: blend('sunnyDeep', 'sunnyInk', 0.2),
   /** The lettered signs: the yard sign's board and posts, the door sign's plaque. */
   signBoard: blend('white', 'sunnyTint', 0.15),
+  /** The yard sign's board: charcoal, like a chalkboard, so the pink lettering sings. */
+  yardBoard: blend('ink', 'console', 0.4),
   /** The door sign's ribbon. */
   ribbon: blend('rose', 'roseDeep', 0.5),
   /** The wordmark's two colors, on the door sign. */

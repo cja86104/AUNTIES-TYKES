@@ -37,6 +37,9 @@ export const YARD_KEYFRAMES: readonly { at: number; eye: Vec3; target: Vec3 }[] 
 
 const YARD_FOV = 38
 
+/** The walk's views stay at least as wide as on a 1 : 1 screen (matrix.ts fitAspect). */
+const WALK_FIT_ASPECT = 1
+
 // Cubic interpolation keeps the visitor moving through each turn.
 function curve(a: Vec3, b: Vec3, c: Vec3, d: Vec3, t: number): Vec3 {
   const axis = (k: 0 | 1 | 2) => {
@@ -62,10 +65,12 @@ export function yardCamera(progress: number): Camera {
       eye: curve(prev.eye, from.eye, to.eye, next.eye, t),
       target: curve(prev.target, from.target, to.target, next.target, t),
       fov: 48,
+      // The walk fills a phone held upright too: keep the yard sign and the house in view.
+      fitAspect: WALK_FIT_ASPECT,
     }
   }
   const last = YARD_KEYFRAMES[YARD_KEYFRAMES.length - 1]
-  return { eye: last?.eye ?? [0, 2, 10], target: last?.target ?? [0, 1, 0], fov: YARD_FOV }
+  return { eye: last?.eye ?? [0, 2, 10], target: last?.target ?? [0, 1, 0], fov: YARD_FOV, fitAspect: WALK_FIT_ASPECT }
 }
 
 /**

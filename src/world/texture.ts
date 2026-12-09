@@ -3,7 +3,7 @@
  * resolves to null on any failure and never throws: a missing picture leaves
  * the surface in its palette color.
  */
-import { cssColor, LETTER_FONT_FAMILY, LETTER_FONT_URL, LETTERING, letterRows, type LetterRow } from './lettering.ts'
+import { cssColor, fitParagraph, LETTER_FONT_FAMILY, LETTER_FONT_URL, LETTERING, letterRows, type LetterRow } from './lettering.ts'
 
 export interface LoadedTexture {
   texture: WebGLTexture
@@ -85,7 +85,10 @@ function loadLetterFont(): Promise<void> {
     link.onerror = () => resolve()
     document.head.appendChild(link)
   }).then(async () => {
-    await document.fonts.load(`700 96px ${LETTER_FONT_FAMILY}`).catch(() => undefined)
+    await Promise.all([
+      document.fonts.load(`700 96px ${LETTER_FONT_FAMILY}`).catch(() => undefined),
+      document.fonts.load(`600 48px ${LETTER_FONT_FAMILY}`).catch(() => undefined),
+    ])
   })
   return letterFont
 }
@@ -112,14 +115,33 @@ export async function letteringTexture(
     context.clearRect(0, 0, width, height)
     context.textAlign = 'left'
     context.textBaseline = 'middle'
+    const fontAt = (px: number, weight = 700) => `${weight} ${px}px ${LETTER_FONT_FAMILY}, Georgia, 'Times New Roman', serif`
     rows.forEach((row, i) => {
-      const runs = LETTERING[i] ?? []
+      const face = LETTERING[i]
+      if (face === undefined) return
+      const fit = width * 0.86
+      if (face.paragraph) {
+        // A paragraph: wrapped and centred, as big as the face allows.
+        const run = face.runs[0]
+        if (run === undefined) return
+        const leading = 1.28
+        const { size, lines } = fitParagraph(run.text, fit, row.height * 0.84, row.height * 0.2, leading, (line, px) => {
+          context.font = fontAt(px, 600)
+          return context.measureText(line).width
+        })
+        context.font = fontAt(size, 600)
+        context.textAlign = 'center'
+        context.fillStyle = cssColor(run.color)
+        const first = row.top + row.height / 2 - ((lines.length - 1) * size * leading) / 2
+        lines.forEach((line, k) => context.fillText(line, width / 2, first + k * size * leading))
+        context.textAlign = 'left'
+        return
+      }
+      const runs = face.runs
       let size = row.height * 0.6
-      const fontAt = (px: number) => `700 ${px}px ${LETTER_FONT_FAMILY}, Georgia, 'Times New Roman', serif`
       context.font = fontAt(size)
       const measure = () =>
         runs.reduce((sum, run) => sum + context.measureText(run.text).width, 0) + context.measureText(' ').width * Math.max(0, runs.length - 1)
-      const fit = width * 0.86
       const natural = measure()
       if (natural > fit) {
         size *= fit / natural

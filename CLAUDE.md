@@ -51,21 +51,23 @@ is where everything stands.
 In the Yard the front door is the Parent login: an invisible, focusable link
 over the door (no label pill — the owner's call); clicking swings the door open,
 then goes to `/login`.
-The Yard's open/closed sign is gone (2026-12-09). In its place: a yard sign on
-the lawn by the sidewalk saying "Welcome to your" in the shutters' navy, turned
-to face the walk's first view, and a rounded sign hanging on a ribbon on the
-front door saying "Auntie's Tykes" in the wordmark pink and blue
+The Yard's open/closed sign is gone (2026-12-09). In its place: a small yard
+sign on the lawn by the sidewalk saying "Auntie's Tykes" in the wordmark pink on
+a charcoal board, turned to face the walk's first view, and a rounded sign
+hanging on a ribbon on the front door carrying the welcome paragraph
 (`YARD_LAYOUT.yardSign` / `doorSign`; words and colors in `src/world/lettering.ts`).
 Both are in **Fraunces**, which the world loads on its own — nowhere else uses
-it. With these, the walk-up's text panel keeps only the paragraph: the
-headline stays as a screen-reader-only `h1` (`HeroText inScene`) and the two
-hero buttons are gone. With the world on, the public nav adds "Get in touch"
-(to `/contact`, beside Contact — the owner wants both) and the Parent Login
-button turns shutter navy (`navy` button variant, color token `navy`); with it
-off the nav is unchanged. A "Walk up to the door" pill at the foot of the yard
-tells visitors the yard is a walk (clicking it scrolls one screen) and fades as
-soon as the walk starts.
-String lights (owner's call, 2026-12-09) twinkle on the eaves and ridge, round
+it. The walk-up has no text panel and no hero buttons: headline and paragraph
+stay in the page for screen readers only (`HeroText inScene`). With the world
+on, the public nav adds "Get in touch" (to `/contact`, beside Contact — the
+owner wants both) and the Parent Login button turns shutter navy (`navy` button
+variant, color token `navy`); with it off the nav is unchanged. A "Walk up to
+the door" pill fixed to the foot of the screen tells visitors the yard is a
+walk (clicking it scrolls one screen) and fades as soon as the walk starts.
+The walk camera sets `fitAspect`, so on a phone held upright the view widens
+(up to 80°) to keep the sign and the house in frame.
+String lights (owner's call, 2026-12-09) twinkle hanging along the front eave
+(none up on the roof), round
 the door, bay and triple window, up the carport post, through the maple, over
 the bushes and round the yard sign — **12-01 through 01-06 only**
 (`season.lights`), brighter at dusk. They are points drawn by the particle

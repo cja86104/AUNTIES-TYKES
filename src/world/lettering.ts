@@ -1,8 +1,8 @@
 /**
- * The words painted on the Yard's two signs (2026-12-09, the owner's request):
- * the yard sign by the sidewalk says "Welcome to your" in the shutters' navy,
- * and the sign hanging on the front door says "Auntie's Tykes" in the
- * wordmark's pink and blue. Both are in Fraunces, used only here. Pure.
+ * The words painted on the Yard's two signs (owner's requests, 2026-12-09):
+ * the yard sign by the sidewalk says "Auntie's Tykes" in the wordmark's pink,
+ * and the sign hanging on the front door carries the welcome paragraph in the
+ * shutters' navy. Both are in Fraunces, used only here. Pure.
  *
  * One texture holds both faces, one row each, the yard sign on top. Each row
  * has its face's own width ÷ height so the letters are never stretched.
@@ -15,18 +15,67 @@ export interface LetterRun {
   color: Rgb
 }
 
+/** One face's words: a single line of runs, or a paragraph wrapped to fit. */
+export interface LetterFace {
+  runs: readonly LetterRun[]
+  paragraph: boolean
+}
+
+/** The landing's welcome paragraph, word for word (also in HeroText for screen readers). */
+export const WELCOME_PARAGRAPH =
+  "This is your Family's spot to check in anytime to see the menu, materials list, events, photos and a way to reach me all in one place."
+
 /** The two faces' words, in the order of the texture's rows. */
-export const LETTERING: readonly (readonly LetterRun[])[] = Object.freeze([
-  [{ text: 'Welcome to your', color: PALETTE.shutter }],
-  [
-    { text: "Auntie's", color: PALETTE.wordPink },
-    { text: 'Tykes', color: PALETTE.wordBlue },
-  ],
+export const LETTERING: readonly LetterFace[] = Object.freeze([
+  { runs: [{ text: "Auntie's Tykes", color: PALETTE.wordPink }], paragraph: false },
+  { runs: [{ text: WELCOME_PARAGRAPH, color: PALETTE.shutter }], paragraph: true },
 ])
+
+/**
+ * Breaks `text` into lines no wider than `maxWidth` by `measure`, at spaces
+ * only. A single word wider than the line keeps a line of its own.
+ */
+export function wrapWords(text: string, maxWidth: number, measure: (line: string) => number): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (const word of text.split(/\s+/).filter((w) => w.length > 0)) {
+    const next = line === '' ? word : `${line} ${word}`
+    if (line !== '' && measure(next) > maxWidth) {
+      lines.push(line)
+      line = word
+    } else {
+      line = next
+    }
+  }
+  if (line !== '') lines.push(line)
+  return lines
+}
+
+/**
+ * The biggest font size (px, at most `start`) at which `text` wraps into a
+ * box `width` × `height` with lines `leading` × the size apart, and its lines.
+ * `measureAt(line, size)` is the line's width at that size.
+ */
+export function fitParagraph(
+  text: string,
+  width: number,
+  height: number,
+  start: number,
+  leading: number,
+  measureAt: (line: string, size: number) => number,
+): { size: number; lines: string[] } {
+  let size = start
+  for (let i = 0; i < 60; i += 1) {
+    const lines = wrapWords(text, width, (line) => measureAt(line, size))
+    if (lines.length * size * leading <= height && lines.every((line) => measureAt(line, size) <= width)) return { size, lines }
+    size *= 0.95
+  }
+  return { size, lines: wrapWords(text, width, (line) => measureAt(line, size)) }
+}
 
 /** The lettering's typeface: Fraunces, loaded by the world alone. */
 export const LETTER_FONT_FAMILY = 'Fraunces'
-export const LETTER_FONT_URL = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&display=swap'
+export const LETTER_FONT_URL = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap'
 
 /** An Rgb (0..1) as a CSS color for the canvas. */
 export function cssColor(color: Rgb): string {

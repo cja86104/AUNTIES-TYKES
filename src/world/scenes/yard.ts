@@ -12,9 +12,10 @@
  * camera looks in from the front right:
  *   house 13 × 7 at the origin · carport on its right end · driveway down to
  *   the street at x 8.5 · sidewalk at z 11 · maple at x -9.3, z 6.2 ·
- *   the "Welcome to your" sign on the lawn by the sidewalk at x 1.6, z 8.6,
- *   turned to face the walk's first view · the "Auntie's Tykes" sign hanging
- *   on the front door · tall trees and a spruce behind · hills and clouds
+ *   the "Auntie's Tykes" sign on the lawn by the sidewalk at x 1.6, z 9.35,
+ *   turned to face the walk's first view · the welcome paragraph on the sign
+ *   hanging on the front door · string lights (12-01 to 01-06) · tall trees
+ *   and a spruce behind · hills and clouds
  */
 import { restCamera, YARD_KEYFRAMES, yardCamera } from '../camera.ts'
 import { beam, blob, box, cone, cylinder, ellipseShadow, gableRoof, merge, patch, plaque, seeded, TAG, turnY, type MeshPart } from '../geometry.ts'
@@ -45,9 +46,9 @@ export const YARD_LAYOUT = Object.freeze({
   sidewalkZ: 11,
   maple: [-9.3, 0, 6.2] as Vec3,
   /** The yard sign: where its two posts stand (between them), its board's size and height. */
-  yardSign: { x: 1.6, z: 8.6, width: 3.0, height: 0.75, bottom: 0.6 },
+  yardSign: { x: 1.6, z: 9.35, width: 1.5, height: 0.375, bottom: 0.55 },
   /** The sign hanging on the front door: its plaque's size and middle height. */
-  doorSign: { width: 0.74, height: 0.3, y: 1.75 },
+  doorSign: { width: 0.74, height: 0.6, y: 1.64 },
 })
 
 /** The turn (as turnY) that faces a sign at (x, z) toward the walk's first view, so it reads from the start. */
@@ -306,8 +307,8 @@ export function buildYard(seed: number): SceneSpec {
     add(cone(radius * 0.8, 2.6 * 0.6, 10, [spruce[0], baseY + 2.6 * 0.42 + 0.03, spruce[2]]), PALETTE.snow, TAG.snowCap)
   }
 
-  /* ------------- the yard sign by the sidewalk: "Welcome to your" ---------- */
-  // Two white posts and a framed board, turned to face the walk's first view.
+  /* ------------- the yard sign by the sidewalk: "Auntie's Tykes" ----------- */
+  // Two white posts and a white-framed charcoal board, turned to face the walk's first view.
   const ys = L.yardSign
   const turn = facingStart(ys.x, ys.z)
   const signPivot: Vec3 = [ys.x, 0, ys.z]
@@ -316,8 +317,8 @@ export function buildYard(seed: number): SceneSpec {
   for (const side of [-1, 1]) {
     turned(box([0.12, ys.bottom + ys.height + 0.14, 0.12], [ys.x + side * (ys.width / 2 - 0.25), (ys.bottom + ys.height + 0.14) / 2, ys.z - 0.1]), PALETTE.signBoard)
   }
-  turned(box([ys.width + 0.12, ys.height + 0.12, 0.05], [boardCenter[0], boardCenter[1], ys.z - 0.04]), PALETTE.shutter)
-  turned(box([ys.width, ys.height, 0.08], boardCenter), PALETTE.signBoard, TAG.board)
+  turned(box([ys.width + 0.1, ys.height + 0.1, 0.05], [boardCenter[0], boardCenter[1], ys.z - 0.04]), PALETTE.trim)
+  turned(box([ys.width, ys.height, 0.08], boardCenter), PALETTE.yardBoard, TAG.board)
   turned(box([ys.width + 0.1, 0.05, 0.16], [ys.x, ys.bottom + ys.height + 0.085, ys.z - 0.02]), PALETTE.snow, TAG.snowCap)
   turned(ellipseShadow(1.7, 0.45, 0.013, [ys.x, 0, ys.z]), PALETTE.grassShade, TAG.shadow)
   const lettering: { board: LetterFrame; doorSign: LetterFrame } = {
@@ -328,9 +329,8 @@ export function buildYard(seed: number): SceneSpec {
 
   /* ---------------- the string lights (shown 12-01 through 01-06) ---------- */
   const lights = new LightString(seed * 313 + 7)
-  // Along the front eave, scalloped between hooks, and along the ridge.
+  // Along the front eave, scalloped between hooks (none on the ridge: the owner's call).
   lights.line([roofX - wx + 0.15, HOUSE.height - 0.16, wz + 0.1], [roofX + wx - 0.15, HOUSE.height - 0.16, wz + 0.1], 0.3, 0.07)
-  lights.line([roofX - wx + 0.15, ridge + 0.07, 0], [roofX + wx - 0.15, ridge + 0.07, 0], 0.4)
   // Round the door: under the awning's valance, down the frame's right side, and wound through the ivy.
   lights.line([door.x - awningWidth / 2 + 0.05, 2.0, FRONT + 0.83], [door.x + awningWidth / 2 - 0.05, 2.0, FRONT + 0.83], 0.18, 0.04, 0.45)
   lights.line([door.x + door.width / 2 + 0.14, 0.4, FRONT + 0.1], [door.x + door.width / 2 + 0.14, 2.0, FRONT + 0.1], 0.2)
@@ -352,9 +352,9 @@ export function buildYard(seed: number): SceneSpec {
     const front = ahead(boardCenter, 0.08)
     return [front[0] + signRight[0] * u, front[1] + v, front[2] + signRight[2] * u]
   }
-  const hw = ys.width / 2 + 0.13
-  const hh = ys.height / 2 + 0.13
-  lights.loop([onSign(-hw, -hh), onSign(hw, -hh), onSign(hw, hh), onSign(-hw, hh)], 0.2)
+  const hw = ys.width / 2 + 0.11
+  const hh = ys.height / 2 + 0.11
+  lights.loop([onSign(-hw, -hh), onSign(hw, -hh), onSign(hw, hh), onSign(-hw, hh)], 0.17)
 
   /* -------------------------------- clouds -------------------------------- */
   for (const [x, y, z] of [[-9, 13.5, -26], [3, 15, -30], [12, 13, -24]] as const) {

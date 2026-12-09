@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { withParallax } from '../src/world/camera.ts'
-import { lookAt, multiply, perspective, transformPoint, viewProjectionFor } from '../src/world/matrix.ts'
+import { effectiveFov, lookAt, MAX_FOV, multiply, perspective, transformPoint, viewProjectionFor } from '../src/world/matrix.ts'
 
 const close = (a: number, b: number, label: string, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${label}: ${a} vs ${b}`)
 
@@ -71,5 +71,21 @@ void describe('lens shift', () => {
     const camera = { eye: [4, 3, 8], target: [0, 1, 0], fov: 45 } as const
     const shifted = transformPoint(viewProjectionFor({ ...camera, shiftX: 0.4, shiftY: -0.2 }, 1.5), [0, 1, 0])
     close(shifted[0] / shifted[3], 0.4, 'x'); close(shifted[1] / shifted[3], -0.2, 'y')
+  })
+})
+
+void describe('effectiveFov (a phone held upright)', () => {
+  const camera = { eye: [0, 0, 5] as const, target: [0, 0, 0] as const, fov: 48 }
+  void it('leaves the view alone without fitAspect, or at or above it', () => {
+    assert.equal(effectiveFov(camera, 0.5), 48)
+    assert.equal(effectiveFov({ ...camera, fitAspect: 1 }, 1), 48)
+    assert.equal(effectiveFov({ ...camera, fitAspect: 1 }, 1.8), 48)
+  })
+
+  void it('widens a narrow view to keep the side-to-side reach of fitAspect, up to MAX_FOV', () => {
+    const fov = effectiveFov({ ...camera, fitAspect: 1 }, 0.8)
+    const reach = (v: number, aspect: number) => Math.tan((v * Math.PI) / 360) * aspect
+    assert.ok(Math.abs(reach(fov, 0.8) - reach(48, 1)) < 1e-9)
+    assert.equal(effectiveFov({ ...camera, fitAspect: 1 }, 0.3), MAX_FOV)
   })
 })

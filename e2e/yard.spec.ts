@@ -79,27 +79,27 @@ test('yard: window pixel warm at 10:00 open, dim at 21:00 closed', async ({ page
   expect(luma(await atAnchor(page, 'window'))).toBeLessThan(luma(lit) - 0.2)
 })
 
-/** Share of light (board) and dark-navy (ink) pixels in a box around an anchor. */
-async function lettering(page: Page, name: string, width: number, height: number): Promise<{ light: number; ink: number }> {
+/** Share of dark (board) and pink (lettering) pixels in a box around an anchor. */
+async function lettering(page: Page, name: string, width: number, height: number): Promise<{ dark: number; pink: number }> {
   const point = await page.evaluate((anchor) => window.__world?.anchor(anchor) ?? null, name)
   expect(point, `anchor ${name}`).not.toBeNull()
   const bytes = await page.evaluate(([x, y, w, h]) => window.__world?.pixels(x, y, w, h) ?? [], [point?.[0] ?? 0, point?.[1] ?? 0, width, height] as const)
-  let light = 0
-  let ink = 0
+  let dark = 0
+  let pink = 0
   for (let i = 0; i < bytes.length; i += 4) {
     const c: Rgba = [(bytes[i] ?? 0) / 255, (bytes[i + 1] ?? 0) / 255, (bytes[i + 2] ?? 0) / 255, 1]
-    if (luma(c) > 0.7) light += 1
-    if (luma(c) < 0.3 && c[2] > c[0]) ink += 1
+    if (luma(c) < 0.25) dark += 1
+    if (c[0] > 0.45 && c[2] > 0.35 && c[1] < c[0] * 0.6) pink += 1
   }
   const total = Math.max(1, bytes.length / 4)
-  return { light: light / total, ink: ink / total }
+  return { dark: dark / total, pink: pink / total }
 }
 
-test('yard: the yard sign shows navy letters on a light board once its words load', async ({ page }) => {
+test("yard: the yard sign shows pink letters on a dark board once its words load", async ({ page }) => {
   await openYard(page, 'date=2026-11-21&minutes=720')
   // The words arrive after the web font; give them a moment.
-  await expect.poll(async () => (await lettering(page, 'yardSign', 60, 14)).ink, { timeout: 5_000 }).toBeGreaterThan(0.03)
-  expect((await lettering(page, 'yardSign', 60, 14)).light).toBeGreaterThan(0.2)
+  await expect.poll(async () => (await lettering(page, 'yardSign', 24, 8)).pink, { timeout: 5_000 }).toBeGreaterThan(0.03)
+  expect((await lettering(page, 'yardSign', 24, 8)).dark).toBeGreaterThan(0.2)
 })
 
 test('yard: sky dark at 03:00, bright at 12:00, warm at the horizon at dawn', async ({ page }) => {

@@ -87,9 +87,9 @@ for (const [label, instant] of [['03:00', '2026-11-21T08:00:00Z'], ['12:00', '20
     await page.goto('/?world=1&variant=b')
     await waitForWorld(page)
     const main = page.getByRole('main')
-    // The headline is painted on the yard sign and the door sign; it stays in the page for screen readers.
+    // The words are painted on the yard sign and the door sign; they stay in the page for screen readers.
     await expect(main.locator('h1')).toHaveText(HEADLINE)
-    await expect(main.getByText("This is your Family's spot to check in anytime")).toBeVisible()
+    await expect(main.getByText("This is your Family's spot to check in anytime")).toBeAttached()
     // The hero's buttons gave way to the door and the nav (owner's call, 2026-12-09).
     await expect(main.getByRole('link', { name: 'Get in touch', exact: true })).toHaveCount(0)
     const nav = page.getByRole('navigation', { name: 'Main' })

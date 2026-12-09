@@ -15,6 +15,23 @@ export interface Camera {
    */
   shiftX?: number
   shiftY?: number
+  /**
+   * On a screen narrower than this width ÷ height (a phone held upright), the
+   * view widens so it takes in as much side to side as it would at this
+   * shape, up to MAX_FOV. Unset: the vertical field of view never changes.
+   */
+  fitAspect?: number
+}
+
+/** The widest a fitted view goes, in degrees (vertical). */
+export const MAX_FOV = 80
+
+/** The vertical field of view actually used at `aspect` (see Camera.fitAspect). */
+export function effectiveFov(camera: Camera, aspect: number): number {
+  const fit = camera.fitAspect
+  if (fit === undefined || !(aspect > 0) || aspect >= fit) return camera.fov
+  const half = Math.atan((Math.tan((camera.fov * Math.PI) / 360) * fit) / aspect)
+  return Math.min(MAX_FOV, Math.max(camera.fov, (half * 360) / Math.PI))
 }
 
 /** Homogeneous clip-space or view-space point. */
@@ -79,7 +96,7 @@ export function transformPoint(m: Float32Array, p: Vec3): Vec4 {
 }
 
 export function viewProjectionFor(camera: Camera, aspect: number): Float32Array {
-  const projection = perspective(camera.fov, aspect, NEAR, FAR)
+  const projection = perspective(effectiveFov(camera, aspect), aspect, NEAR, FAR)
   // clip.x += shiftX · clip.w (and y): the lens shift.
   projection[8] = -(camera.shiftX ?? 0)
   projection[9] = -(camera.shiftY ?? 0)
