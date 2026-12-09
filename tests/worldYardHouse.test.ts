@@ -67,6 +67,15 @@ void describe('section 1: her house', () => {
     assert.deepStrictEqual(before, [], 'nothing solid in front of the photo')
   })
 
+  void it('keeps the bay window’s little roof under the main roof, never poking through it', () => {
+    const bonnet = where((i) => same(i, PALETTE.bonnet))
+    assert.ok(bonnet.length > 0)
+    // The main roof: eaves at the wall top, L.front + overhang out; ridge L.house.rise higher at z = 0.
+    const eaveZ = L.house.depth / 2 + L.house.overhang
+    const roofAt = (z: number) => L.house.height + (L.house.rise * (eaveZ - Math.abs(z))) / eaveZ
+    for (const i of bonnet) assert.ok(at(i, 1) < roofAt(at(i, 2)) - 0.02, `bonnet vertex ${i} at y ${at(i, 1).toFixed(2)} under the roof's ${roofAt(at(i, 2)).toFixed(2)}`)
+  })
+
   void it('has a carport on the right end with a railing', () => {
     assert.ok(L.carport.x0 >= L.house.width / 2 - 0.01)
     assert.ok((yard.anchors.carport?.[0] ?? 0) > L.house.width / 2)

@@ -199,7 +199,8 @@ export function buildYard(seed: number): SceneSpec {
     add(box([0.42, photo.height, 0.04], [x, photo.y, bayFront + 0.02]), PALETTE.window, TAG.window)
     add(box([0.04, photo.height, bay.out - 0.12], [bay.x + side * (bay.width / 2 + 0.01), photo.y, FRONT + bay.out / 2]), PALETTE.window, TAG.window)
   }
-  add(gableRoof(bay.width + 0.1, bay.out * 2, 0.42, 0.12, [bay.x, 2.48, FRONT]), PALETTE.bonnet)
+  // Low enough to tuck under the main roof's overhang: a steeper one poked up through the shingles.
+  add(gableRoof(bay.width + 0.1, bay.out * 2, 0.25, 0.12, [bay.x, 2.48, FRONT]), PALETTE.bonnet)
   for (const side of [-1, 1]) add(box([0.12, 0.22, bay.out], [bay.x + side * (bay.width / 2 - 0.3), 0.82, FRONT + bay.out / 2]), PALETTE.shutter)
   shutters(bay.x, 1.7, bay.width / 2, 1.55, FRONT + 0.04)
 
