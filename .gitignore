@@ -144,3 +144,8 @@ photo-backups/
 
 # superpowers plan workspaces (ledgers, review packages)
 .superpowers/
+
+# Playwright output
+test-results/
+playwright-report/
+e2e/screenshots/

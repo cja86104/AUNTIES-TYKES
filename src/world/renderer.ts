@@ -1,0 +1,359 @@
+/**
+ * The WebGL2 renderer (Tykes World T2.2). Browser only. One context, three
+ * programs: sky, scene, particles. Everything the moment changes (sky, season,
+ * sign, objects) arrives as one uniform block (renderState.ts), so the clock
+ * and the app's data change the picture without rebuilding any geometry.
+ */
+import { STRIDE, type SceneBuffer } from './geometry.ts'
+import { transformPoint, viewProjectionFor, type Camera } from './matrix.ts'
+import { PALETTE } from './palette.ts'
+import { PARTICLE_STRIDE, type ParticleKind } from './particles.ts'
+import { coverUv, type Rect } from './decals.ts'
+import { packRenderState, RENDER_STATE_LENGTH } from './renderState.ts'
+import {
+  PARTICLE_FRAGMENT,
+  PARTICLE_VERTEX,
+  SCENE_FRAGMENT,
+  SCENE_VERTEX,
+  SKY_FRAGMENT,
+  SKY_VERTEX,
+} from './shaders.ts'
+import type { RenderState, Rgb, Tier, Vec3 } from './types.ts'
+
+export interface ParticleBatch {
+  kind: ParticleKind
+  data: Float32Array
+  /** The box this kind moves in (leaves stay round the tree, snow fills the yard). */
+  bounds: { min: Vec3; max: Vec3 }
+}
+
+export interface WorldRenderer {
+  readonly canvas: HTMLCanvasElement
+  readonly gl: WebGL2RenderingContext
+  setScene(scene: SceneBuffer): void
+  setState(state: RenderState): void
+  setFog(near: number, far: number): void
+  setParticles(batches: readonly ParticleBatch[]): void
+  /** Where the photo frame and the sign's face are (front-facing planes). */
+  setDecals(next: { photo: Rect; sign: Rect }): void
+  /** The front door's hinge, for the door that swings open. */
+  setDoorHinge(hinge: Vec3): void
+  /** The porch-wall photo (null: the palette wall color shows). */
+  setPhoto(texture: WebGLTexture | null, imageAspect: number): void
+  /** The sign's lettering (null: a plain sign). */
+  setSignText(texture: WebGLTexture | null): void
+  render(camera: Camera, timeMs: number): void
+  resize(cssWidth: number, cssHeight: number, dpr: number): void
+  /** Average color of a 3×3 block at (nx, ny) in 0..1, top-left origin, after drawing the last frame again. */
+  probe(nx: number, ny: number): readonly [number, number, number, number]
+  /** RGBA bytes of a width × height block centred on (nx, ny), rows from the top, after drawing the last frame again. */
+  readBox(nx: number, ny: number, width: number, height: number): Uint8Array
+  destroy(): void
+}
+
+const KIND_INDEX: Readonly<Record<ParticleKind, number>> = { leaf: 0, petal: 1, snow: 2, mote: 3, firefly: 4 }
+
+const KIND_COLORS: Readonly<Record<ParticleKind, readonly [Rgb, Rgb, Rgb]>> = {
+  leaf: [PALETTE.canopyGold, PALETTE.canopyOrange, PALETTE.canopyRose],
+  petal: [PALETTE.blossom, PALETTE.canopyRose, PALETTE.blossom],
+  snow: [PALETTE.snow, PALETTE.snow, PALETTE.snow],
+  mote: [PALETTE.window, PALETTE.window, PALETTE.sunDay],
+  firefly: [PALETTE.window, PALETTE.canopyGold, PALETTE.window],
+}
+
+function compile(gl: WebGL2RenderingContext, type: number, source: string, name: string): WebGLShader {
+  const shader = gl.createShader(type)
+  if (shader === null) throw new Error(`Could not create the ${name} shader`)
+  gl.shaderSource(shader, source)
+  gl.compileShader(shader)
+  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS) !== true && !gl.isContextLost()) {
+    const log = gl.getShaderInfoLog(shader) ?? ''
+    gl.deleteShader(shader)
+    throw new Error(`The ${name} shader did not compile:\n${log}`)
+  }
+  return shader
+}
+
+function program(gl: WebGL2RenderingContext, vertex: string, fragment: string, name: string): WebGLProgram {
+  const p = gl.createProgram()
+  if (p === null) throw new Error(`Could not create the ${name} program`)
+  const vs = compile(gl, gl.VERTEX_SHADER, vertex, `${name} vertex`)
+  const fs = compile(gl, gl.FRAGMENT_SHADER, fragment, `${name} fragment`)
+  gl.attachShader(p, vs)
+  gl.attachShader(p, fs)
+  gl.linkProgram(p)
+  gl.deleteShader(vs)
+  gl.deleteShader(fs)
+  if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) {
+    throw new Error(`The ${name} program did not link:\n${gl.getProgramInfoLog(p) ?? ''}`)
+  }
+  return p
+}
+
+function locations<K extends string>(gl: WebGL2RenderingContext, p: WebGLProgram, names: readonly K[]): Record<K, WebGLUniformLocation | null> {
+  const out = {} as Record<K, WebGLUniformLocation | null>
+  for (const name of names) out[name] = gl.getUniformLocation(p, name)
+  return out
+}
+
+const flat = (colors: readonly Rgb[]): Float32Array => new Float32Array(colors.flatMap((c) => [c[0], c[1], c[2]]))
+
+/** Where a point far out on the level horizon, straight ahead, lands on screen (0 bottom, 1 top). */
+function horizonOnScreen(camera: Camera, viewProj: Float32Array): number {
+  const dx = camera.target[0] - camera.eye[0]
+  const dz = camera.target[2] - camera.eye[2]
+  const length = Math.hypot(dx, dz) || 1
+  const far: Vec3 = [camera.eye[0] + (dx / length) * 1000, camera.eye[1], camera.eye[2] + (dz / length) * 1000]
+  const clip = transformPoint(viewProj, far)
+  if (clip[3] <= 0) return 0
+  return Math.max(0, Math.min(0.95, (clip[1] / clip[3] + 1) / 2))
+}
+
+export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): WorldRenderer {
+  const context = canvas.getContext('webgl2', {
+    antialias: tier !== 'low',
+    alpha: false,
+    depth: true,
+    stencil: false,
+    premultipliedAlpha: true,
+    preserveDrawingBuffer: false,
+    powerPreference: 'default',
+  })
+  if (context === null) throw new Error('WebGL2 is not available')
+  const gl: WebGL2RenderingContext = context
+
+  const sky = program(gl, SKY_VERTEX, SKY_FRAGMENT, 'sky')
+  const scene = program(gl, SCENE_VERTEX, SCENE_FRAGMENT, 'scene')
+  const particles = program(gl, PARTICLE_VERTEX, PARTICLE_FRAGMENT, 'particles')
+  const skyU = locations(gl, sky, ['uState', 'uTime', 'uHorizon'] as const)
+  const sceneU = locations(gl, scene, [
+    'uState', 'uViewProj', 'uTime', 'uEye', 'uFogRange', 'uCanopy', 'uBlossom', 'uMaple', 'uSnow', 'uWindowDark', 'uSignOff',
+    'uPhoto', 'uHasPhoto', 'uPhotoRect', 'uPhotoUv', 'uSignText', 'uHasSignText', 'uSignRect', 'uSignInk', 'uDoorHinge',
+  ] as const)
+  const particleU = locations(gl, particles, [
+    'uState', 'uViewProj', 'uTime', 'uKind', 'uMin', 'uMax', 'uPixelScale', 'uColors',
+  ] as const)
+
+  const skyVao = gl.createVertexArray()
+  const sceneVao = gl.createVertexArray()
+  const sceneVbo = gl.createBuffer()
+  const sceneIbo = gl.createBuffer()
+  const particleVao = gl.createVertexArray()
+  const particleVbo = gl.createBuffer()
+
+  gl.bindVertexArray(sceneVao)
+  gl.bindBuffer(gl.ARRAY_BUFFER, sceneVbo)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sceneIbo)
+  const bytes = STRIDE * 4
+  const attribute = (location: number, size: number, offset: number, stride: number) => {
+    gl.enableVertexAttribArray(location)
+    gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset * 4)
+  }
+  attribute(0, 3, 0, bytes)
+  attribute(1, 3, 3, bytes)
+  attribute(2, 3, 6, bytes)
+  attribute(3, 1, 9, bytes)
+  attribute(4, 1, 10, bytes)
+
+  gl.bindVertexArray(particleVao)
+  gl.bindBuffer(gl.ARRAY_BUFFER, particleVbo)
+  const pBytes = PARTICLE_STRIDE * 4
+  attribute(0, 3, 0, pBytes)
+  attribute(1, 1, 3, pBytes)
+  attribute(2, 1, 4, pBytes)
+  attribute(3, 1, 5, pBytes)
+  attribute(4, 1, 6, pBytes)
+  gl.bindVertexArray(null)
+
+  gl.useProgram(scene)
+  gl.uniform3fv(sceneU.uCanopy, flat([PALETTE.canopyGreen, PALETTE.canopyGold, PALETTE.canopyOrange, PALETTE.canopyRose]))
+  gl.uniform3fv(sceneU.uBlossom, flat([PALETTE.blossom]))
+  gl.uniform3fv(sceneU.uMaple, flat([PALETTE.mapleSpring, PALETTE.mapleAutumn]))
+  gl.uniform3fv(sceneU.uSnow, flat([PALETTE.snow]))
+  gl.uniform3fv(sceneU.uWindowDark, flat([PALETTE.windowDark]))
+  gl.uniform3fv(sceneU.uSignOff, flat([PALETTE.roof]))
+  gl.uniform3fv(sceneU.uSignInk, flat([PALETTE.trim]))
+  gl.uniform1i(sceneU.uPhoto, 0)
+  gl.uniform1i(sceneU.uSignText, 1)
+
+  // A 1×1 stand-in so both samplers are always complete, even before (or
+  // without) the real pictures.
+  const blank = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, blank)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]))
+  gl.bindTexture(gl.TEXTURE_2D, null)
+  let photo: WebGLTexture | null = null
+  let signText: WebGLTexture | null = null
+
+  let indexCount = 0
+  let state: Float32Array = new Float32Array(RENDER_STATE_LENGTH)
+  let fog: [number, number] = [20, 60]
+  let ranges: { kind: ParticleKind; first: number; count: number; bounds: { min: Vec3; max: Vec3 } }[] = []
+  let last: { camera: Camera; timeMs: number } | null = null
+  let decals: { photo: Rect; sign: Rect } = { photo: [0, 0, 1, 1], sign: [0, 0, 1, 1] }
+  let photoUv: readonly [number, number, number, number] = [1, 1, 0, 0]
+  let doorHinge: Vec3 = [0, 0, 0]
+
+  const draw = (camera: Camera, timeMs: number) => {
+    last = { camera, timeMs }
+    const time = (timeMs / 1000) % 3600
+    const aspect = canvas.width / Math.max(1, canvas.height)
+    const viewProj = viewProjectionFor(camera, aspect)
+
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.clearColor(0, 0, 0, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+
+    gl.disable(gl.DEPTH_TEST)
+    gl.disable(gl.BLEND)
+    gl.useProgram(sky)
+    gl.uniform4fv(skyU.uState, state)
+    gl.uniform1f(skyU.uTime, time)
+    gl.uniform1f(skyU.uHorizon, horizonOnScreen(camera, viewProj))
+    gl.bindVertexArray(skyVao)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthFunc(gl.LEQUAL)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
+    if (indexCount > 0) {
+      gl.useProgram(scene)
+      gl.uniform4fv(sceneU.uState, state)
+      gl.uniformMatrix4fv(sceneU.uViewProj, false, viewProj)
+      gl.uniform1f(sceneU.uTime, time)
+      gl.uniform3f(sceneU.uEye, camera.eye[0], camera.eye[1], camera.eye[2])
+      gl.uniform2f(sceneU.uFogRange, fog[0], fog[1])
+      gl.uniform3f(sceneU.uDoorHinge, doorHinge[0], doorHinge[1], doorHinge[2])
+      gl.uniform1f(sceneU.uHasPhoto, photo === null ? 0 : 1)
+      gl.uniform1f(sceneU.uHasSignText, signText === null ? 0 : 1)
+      gl.uniform4f(sceneU.uPhotoRect, decals.photo[0], decals.photo[1], decals.photo[2], decals.photo[3])
+      gl.uniform4f(sceneU.uPhotoUv, photoUv[0], photoUv[1], photoUv[2], photoUv[3])
+      gl.uniform4f(sceneU.uSignRect, decals.sign[0], decals.sign[1], decals.sign[2], decals.sign[3])
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindTexture(gl.TEXTURE_2D, photo ?? blank)
+      gl.activeTexture(gl.TEXTURE1)
+      gl.bindTexture(gl.TEXTURE_2D, signText ?? blank)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.bindVertexArray(sceneVao)
+      gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0)
+    }
+
+    if (ranges.length > 0) {
+      gl.depthMask(false)
+      gl.useProgram(particles)
+      gl.uniform4fv(particleU.uState, state)
+      gl.uniformMatrix4fv(particleU.uViewProj, false, viewProj)
+      gl.uniform1f(particleU.uTime, time)
+      const focal = 1 / Math.tan((camera.fov * Math.PI) / 360)
+      gl.uniform1f(particleU.uPixelScale, (canvas.height / 2) * focal)
+      gl.bindVertexArray(particleVao)
+      for (const range of ranges) {
+        gl.uniform1i(particleU.uKind, KIND_INDEX[range.kind])
+        gl.uniform3f(particleU.uMin, range.bounds.min[0], range.bounds.min[1], range.bounds.min[2])
+        gl.uniform3f(particleU.uMax, range.bounds.max[0], range.bounds.max[1], range.bounds.max[2])
+        gl.uniform3fv(particleU.uColors, flat(KIND_COLORS[range.kind]))
+        gl.drawArrays(gl.POINTS, range.first, range.count)
+      }
+      gl.depthMask(true)
+    }
+    gl.bindVertexArray(null)
+  }
+
+  return {
+    canvas,
+    gl,
+    setScene(buffer) {
+      gl.bindVertexArray(sceneVao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, sceneVbo)
+      gl.bufferData(gl.ARRAY_BUFFER, buffer.vertices, gl.STATIC_DRAW)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sceneIbo)
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, buffer.indices, gl.STATIC_DRAW)
+      gl.bindVertexArray(null)
+      indexCount = buffer.indices.length
+    },
+    setState(next) {
+      state = packRenderState(next)
+    },
+    setFog(near, far) {
+      fog = [near, far]
+    },
+    setDecals(next) {
+      decals = next
+    },
+    setDoorHinge(hinge) {
+      doorHinge = hinge
+    },
+    setPhoto(texture, imageAspect) {
+      photo = texture
+      const [x0, y0, x1, y1] = decals.photo
+      photoUv = coverUv(imageAspect, Math.abs(x1 - x0) / Math.max(0.001, Math.abs(y1 - y0)))
+    },
+    setSignText(texture) {
+      signText = texture
+    },
+    setParticles(batches) {
+      const total = batches.reduce((n, batch) => n + batch.data.length, 0)
+      const data = new Float32Array(total)
+      ranges = []
+      let at = 0
+      for (const batch of batches) {
+        data.set(batch.data, at)
+        const count = batch.data.length / PARTICLE_STRIDE
+        if (count > 0) ranges.push({ kind: batch.kind, first: at / PARTICLE_STRIDE, count, bounds: batch.bounds })
+        at += batch.data.length
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, particleVbo)
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+    },
+    render(camera, timeMs) {
+      if (gl.isContextLost()) return
+      draw(camera, timeMs)
+    },
+    resize(cssWidth, cssHeight, dpr) {
+      const width = Math.max(1, Math.round(cssWidth * dpr))
+      const height = Math.max(1, Math.round(cssHeight * dpr))
+      if (canvas.width !== width) canvas.width = width
+      if (canvas.height !== height) canvas.height = height
+    },
+    // Pixel reads exist for the dev lab and the e2e tests only; production
+    // builds replace import.meta.env.DEV with false and drop them.
+    probe: import.meta.env.DEV ? (nx: number, ny: number): readonly [number, number, number, number] => {
+      if (last === null || gl.isContextLost()) return [0, 0, 0, 0]
+      draw(last.camera, last.timeMs)
+      const x = Math.min(canvas.width - 3, Math.max(0, Math.round(nx * canvas.width) - 1))
+      const y = Math.min(canvas.height - 3, Math.max(0, Math.round((1 - ny) * canvas.height) - 1))
+      const pixels = new Uint8Array(9 * 4)
+      gl.readPixels(x, y, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      const sum = [0, 0, 0, 0]
+      for (let i = 0; i < 9; i += 1) for (let c = 0; c < 4; c += 1) sum[c] = (sum[c] ?? 0) + (pixels[i * 4 + c] ?? 0)
+      return [(sum[0] ?? 0) / 2295, (sum[1] ?? 0) / 2295, (sum[2] ?? 0) / 2295, (sum[3] ?? 0) / 2295]
+    } : () => [0, 0, 0, 0],
+    readBox: import.meta.env.DEV ? (nx: number, ny: number, width: number, height: number): Uint8Array => {
+      if (last === null || gl.isContextLost()) return new Uint8Array(0)
+      draw(last.camera, last.timeMs)
+      const w = Math.max(1, Math.min(canvas.width, Math.round(width)))
+      const h = Math.max(1, Math.min(canvas.height, Math.round(height)))
+      const x = Math.min(canvas.width - w, Math.max(0, Math.round(nx * canvas.width - w / 2)))
+      const y = Math.min(canvas.height - h, Math.max(0, Math.round((1 - ny) * canvas.height - h / 2)))
+      const pixels = new Uint8Array(w * h * 4)
+      gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return pixels
+    } : () => new Uint8Array(0),
+    destroy() {
+      if (gl.isContextLost()) return
+      gl.deleteBuffer(sceneVbo)
+      gl.deleteBuffer(sceneIbo)
+      gl.deleteBuffer(particleVbo)
+      gl.deleteVertexArray(skyVao)
+      gl.deleteVertexArray(sceneVao)
+      gl.deleteVertexArray(particleVao)
+      gl.deleteProgram(sky)
+      gl.deleteProgram(scene)
+      gl.deleteProgram(particles)
+      gl.deleteTexture(blank)
+      if (photo !== null) gl.deleteTexture(photo)
+      if (signText !== null) gl.deleteTexture(signText)
+    },
+  }
+}

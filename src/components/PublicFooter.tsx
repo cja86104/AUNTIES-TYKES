@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { MapPin, Mail, Clock } from 'lucide-react'
 import { useStore } from '../store/useStore'
+import PlainViewToggle from '../world/PlainViewToggle.tsx'
 
 export default function PublicFooter() {
   const settings = useStore((s) => s.settings)
@@ -57,7 +58,13 @@ export default function PublicFooter() {
       <div className="border-t border-slate-200">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-xs text-slate-700 sm:flex-row sm:items-center sm:justify-between lg:px-8">
           <p>© {new Date().getFullYear()} <span className="text-[#FF13F0]">Auntie's</span> Tykes Family Child Care. All rights reserved.</p>
-          <p>Made with care in Camp Hill, Pennsylvania.</p>
+          <p className="flex flex-wrap items-center gap-3">
+            Made with care in Camp Hill, Pennsylvania.
+            <PlainViewToggle
+              side="landing"
+              labels={{ plain: 'Plain view', world: 'Show the yard', hint: 'Turn off the 3D picture and show the plain page' }}
+            />
+          </p>
         </div>
       </div>
     </footer>

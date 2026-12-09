@@ -433,5 +433,25 @@
     "notComing": "Không đến ngày này",
     "upcomingTitle": "Thay đổi lịch sắp tới",
     "newWeeklyFrom": "Lịch hằng tuần mới từ {{date}}"
+  },
+  "world": {
+    "plainView": "Chế độ đơn giản",
+    "plainViewHint": "Tắt hình 3D và hiện trang đơn giản",
+    "sceneLabel": {
+      "yard": "Sân nhà Auntie",
+      "office": "Văn phòng của Auntie",
+      "cubby": "Ngăn tủ của gia đình bạn"
+    },
+    "sign": {
+      "open": "Mở cửa",
+      "closed": "Hôm nay đóng cửa",
+      "earlyClose": "Đóng cửa sớm"
+    },
+    "summary": {
+      "yard": "Hình nhỏ về ngôi nhà, sân và cây lớn của nhà trẻ, đúng như lúc này ở Camp Hill. Biển ghi {{sign}}.",
+      "office": "Văn phòng của Auntie. Tin nhắn mới: {{messages}}. Tài liệu mới: {{documents}}. Ghi chú của Ro đang chờ: {{approvals}}.",
+      "cubby": "Ngăn tủ của gia đình bạn. Tin nhắn mới: {{messages}}. Tài liệu mới: {{documents}}. Số trẻ ở đây hôm nay: {{here}}."
+    },
+    "new": "Mới"
   }
 }

@@ -1,0 +1,182 @@
+/**
+ * The landing with the world (Tykes World T3.3). Off by default for every
+ * visitor; ?world=1&variant=a previews the hero card and &variant=b the
+ * walk-up (the default preview since Chris chose it). Run with `npm run test:e2e -- e2e/landing.spec.ts`.
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+const HEADLINE = "Welcome to your Auntie's Tykes portal."
+
+async function waitForWorld(page: Page) {
+  await expect(page.locator('[data-world-status="ready"]')).toHaveCount(1, { timeout: 15_000 })
+}
+
+interface ShiftStore {
+  __cls: number
+  __clsSources: string[]
+}
+
+interface ShiftRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+type ShiftEntry = PerformanceEntry & {
+  value: number
+  hadRecentInput: boolean
+  sources: { node: Node | null; previousRect: ShiftRect; currentRect: ShiftRect }[]
+}
+
+/** Sums layout shift, and notes which elements moved so a failure says what. */
+async function trackLayoutShift(page: Page) {
+  await page.addInitScript(() => {
+    const store = window as unknown as ShiftStore
+    store.__cls = 0
+    store.__clsSources = []
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as ShiftEntry[]) {
+        if (entry.hadRecentInput) continue
+        store.__cls += entry.value
+        // What moved, how (previous → current box), when, and whether the web
+        // fonts had arrived: enough to tell a font swap from a layout change.
+        const box = (r: ShiftRect) => `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}×${Math.round(r.height)}`
+        const moved = entry.sources.map((source) => {
+          const element = source.node instanceof Element ? source.node : source.node?.parentElement
+          const name = element ? `${element.tagName.toLowerCase()}.${String(element.className).split(' ').slice(0, 3).join('.')}` : '?'
+          return `${name} [${box(source.previousRect)} → ${box(source.currentRect)}]`
+        })
+        store.__clsSources.push(`${entry.value.toFixed(4)} at ${Math.round(entry.startTime)} ms, fonts ${document.fonts.status}: ${moved.join(' + ')}`)
+      }
+    }).observe({ type: 'layout-shift', buffered: true })
+  })
+}
+
+const cls = (page: Page) => page.evaluate(() => (window as unknown as ShiftStore).__cls)
+const clsSources = (page: Page) => page.evaluate(() => (window as unknown as ShiftStore).__clsSources.join('\n'))
+
+test('landing, world off: main markup equals the row-zero snapshot', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(1500)
+  const file = `e2e/snapshots/home-plain.${testInfo.project.name}.html`
+  expect(existsSync(file)).toBe(true)
+  expect(await page.locator('main').innerHTML()).toBe(readFileSync(file, 'utf8'))
+})
+
+test('landing A: headline, paragraph, both buttons, photo alt and note are present with unchanged text', async ({ page }) => {
+  await page.goto('/?world=1&variant=a')
+  await waitForWorld(page)
+  const main = page.getByRole('main')
+  await expect(main.locator('h1')).toHaveText(HEADLINE)
+  await expect(main.getByText("This is your Family's spot to check in anytime")).toBeVisible()
+  // The button, plus the front door's hotspot in the Yard.
+  await expect(main.getByRole('link', { name: 'Parent login', exact: true })).toHaveCount(2)
+  await expect(main.getByRole('link', { name: 'Get in touch', exact: true })).toHaveAttribute('href', '/contact')
+  await expect(main.getByAltText(/A classroom wall at Auntie's Tykes/)).toHaveAttribute('src', '/hero-rainbow-wall.jpg')
+  await expect(page.getByText('— AUNTIE')).toBeAttached()
+  await expect(page.locator('canvas')).toHaveCount(1)
+})
+
+for (const [label, instant] of [['03:00', '2026-11-21T08:00:00Z'], ['12:00', '2026-11-21T17:00:00Z']] as const) {
+  test(`landing B: same content present and legible at ${label}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(instant))
+    await page.goto('/?world=1&variant=b')
+    await waitForWorld(page)
+    const main = page.getByRole('main')
+    await expect(main.locator('h1')).toHaveText(HEADLINE)
+    await expect(main.getByText("This is your Family's spot to check in anytime")).toBeVisible()
+    await expect(main.getByRole('link', { name: 'Get in touch', exact: true })).toBeVisible()
+    await page.waitForTimeout(800)
+    const results = await new AxeBuilder({ page }).include('main section').analyze()
+    const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  })
+}
+
+for (const query of ['', '?world=1&variant=a', '?world=1&variant=b']) {
+  const name = query === '' ? 'world off' : query.includes('variant=b') ? 'B' : 'A'
+  test(`landing ${name}: CLS below 0.1`, async ({ page }) => {
+    await trackLayoutShift(page)
+    await page.goto(`/${query}`)
+    if (query === '') await page.waitForLoadState('networkidle')
+    else await waitForWorld(page)
+    await page.waitForTimeout(1000)
+    expect(await cls(page), `what moved:\n${await clsSources(page)}`).toBeLessThan(0.1)
+  })
+}
+
+test('landing A: card height unchanged before and after the canvas appears', async ({ page }) => {
+  await page.goto('/?world=1&variant=a')
+  const card = page.locator('[data-world]')
+  await expect(card).toHaveCount(1)
+  const before = await card.boundingBox()
+  await waitForWorld(page)
+  await page.waitForTimeout(600)
+  const after = await card.boundingBox()
+  expect(before?.height).toBeGreaterThan(400)
+  expect(after?.height).toBe(before?.height)
+})
+
+test('landing: the door hotspot links to /login and is keyboard reachable', async ({ page }) => {
+  await page.goto('/?world=1&variant=a')
+  await waitForWorld(page)
+  const door = page.locator('[data-world] a[href="/login"]')
+  await expect(door).toBeVisible()
+  // No pill on the door: the link is the door itself, named for screen readers.
+  await expect(door).toHaveAccessibleName('Parent login')
+  await expect(door).toHaveText('')
+  let reached = false
+  for (let i = 0; i < 40 && !reached; i += 1) {
+    await page.keyboard.press('Tab')
+    reached = await door.evaluate((element) => element === document.activeElement)
+  }
+  expect(reached).toBe(true)
+})
+
+test('landing B: the yard stays pinned for the whole walk (no blank screens)', async ({ page }) => {
+  await page.goto('/?world=1&variant=b')
+  await waitForWorld(page)
+  const height = page.viewportSize()?.height ?? 800
+  for (const screens of [0.5, 1.0, 1.45]) {
+    await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * screens))
+    await page.waitForTimeout(250)
+    const box = await page.locator('[data-world] canvas').boundingBox()
+    expect(box, `canvas at ${screens} screens`).not.toBeNull()
+    expect(Math.abs(box?.y ?? 999), `canvas top at ${screens} screens`).toBeLessThan(2)
+    expect(box?.height ?? 0).toBeGreaterThan(height - 2)
+  }
+})
+
+test('landing B: clicking the front door opens it, then goes to /login', async ({ page }) => {
+  await page.goto('/?world=1&variant=b')
+  await waitForWorld(page)
+  const height = page.viewportSize()?.height ?? 800
+  await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * 1.5))
+  await page.waitForTimeout(400)
+  const door = page.locator('[data-world] a[href="/login"]')
+  await expect(door).toBeVisible()
+  const box = await door.boundingBox()
+  expect(box?.width ?? 0).toBeGreaterThan(40)
+  const started = Date.now()
+  await door.click()
+  await expect(page).toHaveURL(/\/login$/)
+  // It waited for the door to swing (about 650 ms), not an instant jump.
+  expect(Date.now() - started).toBeGreaterThan(450)
+})
+
+test('landing B: screenshots along the walk, for review', async ({ page }, info) => {
+  // Full-screen WebGL screenshots are slow on a desktop-sized page.
+  test.setTimeout(90_000)
+  await page.goto('/?world=1&variant=b')
+  await waitForWorld(page)
+  const height = page.viewportSize()?.height ?? 800
+  for (const [name, screens] of [['start', 0], ['middle', 0.75], ['door', 1.5]] as const) {
+    await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * screens))
+    await page.waitForTimeout(700)
+    await page.screenshot({ path: `e2e/screenshots/landing-b-${name}.${info.project.name}.png` })
+  }
+})

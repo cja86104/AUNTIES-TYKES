@@ -58,6 +58,18 @@ export default tseslint.config(
     },
   },
   {
+    // Browser tests (Playwright) and their config, with their own tsconfig.
+    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    languageOptions: {
+      globals: globals.node,
+      parserOptions: {
+        projectService: false,
+        project: './tsconfig.e2e.json',
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+  {
     // One-off maintenance scripts run by hand on Node (see scripts/), with
     // their own tsconfig, kept out of the app and the serverless functions.
     files: ['scripts/**/*.ts'],

@@ -1,74 +1,62 @@
-import { Link } from 'react-router-dom'
+import { Suspense, lazy } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { LogIn } from 'lucide-react'
 import PageTransition, { Reveal } from '../../components/PageTransition'
-import { Button } from '../../components/ui'
+import { HeroPhoto, HeroText } from '../../components/HomeHero'
+import { LANDING_VARIANT } from '../../world/config.ts'
+import { useWorldMode } from '../../world/useWorldMode.ts'
+
+/*
+ * Tykes World on the landing (off for every visitor until the owner approves
+ * it; preview with ?world=1, and &variant=a or &variant=b to choose). Loaded
+ * only when on, so a visitor with the world off downloads nothing extra.
+ */
+const LandingWindow = lazy(() => import('../../world/LandingWorld.tsx').then((m) => ({ default: m.LandingWindow })))
+const LandingStage = lazy(() => import('../../world/LandingWorld.tsx').then((m) => ({ default: m.LandingStage })))
 
 export default function Home() {
+  const worldOn = useWorldMode('landing')
+  const [params] = useSearchParams()
+  const asked = params.get('variant')
+  const stage = worldOn && (asked === 'a' || asked === 'b' ? asked === 'b' : LANDING_VARIANT === 'b')
   return (
     <PageTransition>
-      {/* Hero */}
-      <section className="relative px-5 pb-16 pt-10 lg:px-8 lg:pb-24 lg:pt-16">
-        <div className="mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1.05fr_1fr]">
-          <div>
-            <motion.h1
-              initial={{ opacity: 0, y: 22 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.06 }}
-              className="font-display text-4xl font-black leading-[1.1] tracking-tight sm:text-5xl"
-            >
-              <span className="text-rainbow-red rainbow-outline">Welcome</span>{' '}
-              <span className="text-rainbow-orange rainbow-outline">to</span>{' '}
-              <span className="text-rainbow-gold rainbow-outline">your</span>{' '}
-              <span className="text-[#FF13F0] rainbow-outline">Auntie's</span>{' '}
-              <span className="text-rainbow-blue rainbow-outline">Tykes</span>{' '}
-              <span className="text-rainbow-purple rainbow-outline">portal.</span>
-            </motion.h1>
-
-            <motion.p
-              initial={{ opacity: 0, y: 22 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.14 }}
-              className="mt-7 max-w-xl text-lg leading-relaxed text-ink"
-            >
-              This is your Family's spot to check in anytime to see the menu, materials list, events, photos
-              and a way to reach me all in one place.
-            </motion.p>
+      {stage ? (
+        // The stage's own height is held while it loads, so nothing below it moves.
+        <Suspense fallback={<section className="relative h-[250vh]" />}>
+          <LandingStage />
+        </Suspense>
+      ) : (
+        <>
+        {/* Hero */}
+        <section className="relative px-5 pb-16 pt-10 lg:px-8 lg:pb-24 lg:pt-16">
+          <div className="mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1.05fr_1fr]">
+            <div>
+              <HeroText />
+            </div>
 
             <motion.div
-              initial={{ opacity: 0, y: 22 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="mt-9 flex flex-wrap items-center gap-5"
+              initial={{ opacity: 0, scale: 0.96, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.1 }}
+              className="relative"
             >
-              <Button as={Link} to="/login" size="lg" variant="rainbow">
-                <LogIn size={17} /> Parent login
-              </Button>
-              <Button as={Link} to="/contact" size="lg" variant="tan">
-                Get in touch
-              </Button>
+              <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-[0_40px_80px_-40px_rgba(31,37,55,0.45)]">
+                <div className="h-[420px] w-full overflow-hidden sm:h-[520px]">
+                  {worldOn ? (
+                    <Suspense fallback={<HeroPhoto />}>
+                      <LandingWindow />
+                    </Suspense>
+                  ) : (
+                    <HeroPhoto />
+                  )}
+                </div>
+              </div>
             </motion.div>
           </div>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.1 }}
-            className="relative"
-          >
-            <div className="relative overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-[0_40px_80px_-40px_rgba(31,37,55,0.45)]">
-              <div className="h-[420px] w-full overflow-hidden sm:h-[520px]">
-                <img
-                  data-aiwp-slot="1"
-                  src="/hero-rainbow-wall.jpg"
-                  alt="A classroom wall at Auntie's Tykes decorated with colorful bubble-letter affirmations -- be kind, honest, thankful, brave, happy, humble, creative, you -- beside a plush rainbow with clouds and a handwritten quote: you're braver than you believe, stronger than you seem, smarter than you think"
-                  className="h-full w-full object-cover object-[50%_32%]"
-                />
-              </div>
-            </div>
-          </motion.div>
-        </div>
-      </section>
+        </section>
+        </>
+      )}
 
       {/* A note from Melissa */}
       <section className="px-5 py-20 lg:px-8">

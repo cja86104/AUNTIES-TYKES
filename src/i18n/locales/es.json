@@ -433,5 +433,25 @@
     "notComing": "No asiste ese día",
     "upcomingTitle": "Próximos cambios de horario",
     "newWeeklyFrom": "Nuevo horario semanal desde el {{date}}"
+  },
+  "world": {
+    "plainView": "Vista sencilla",
+    "plainViewHint": "Quita la imagen en 3D y muestra la página sencilla",
+    "sceneLabel": {
+      "yard": "El patio de Auntie",
+      "office": "La oficina de Auntie",
+      "cubby": "El casillero de tu familia"
+    },
+    "sign": {
+      "open": "Abierto",
+      "closed": "Cerrado hoy",
+      "earlyClose": "Cierra temprano"
+    },
+    "summary": {
+      "yard": "Una pequeña imagen de la casa, el patio y el gran árbol de la guardería, tal como se ven ahora en Camp Hill. El letrero dice {{sign}}.",
+      "office": "La oficina de Auntie. Mensajes nuevos: {{messages}}. Documentos nuevos: {{documents}}. Notas de Ro pendientes: {{approvals}}.",
+      "cubby": "El casillero de tu familia. Mensajes nuevos: {{messages}}. Documentos nuevos: {{documents}}. Niños aquí hoy: {{here}}."
+    },
+    "new": "Nuevo"
   }
 }

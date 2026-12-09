@@ -1,0 +1,39 @@
+# Tykes World — provenance
+
+Every file in the world, where it came from, who owns it, and what changed.
+Every task that creates a world file adds its row here (plan
+`docs/superpowers/plans/2026-11-21-tykes-world.md`, task T0.3).
+
+The Allen Code Co reference repository was not reachable from the machine
+used on 2026-12-04, so files marked "planned port" are still to be ported.
+Files written that day say "new". When a planned port is done, give the
+source file's path here.
+
+| File here | Source | Ownership | What changed |
+|---|---|---|---|
+| `scripts/budgetCheck.ts` | new, 2026-12-04 (plan names AllenCode `tools/budget/check.mjs` as the model; not reachable that day) | Chris Allen / Allen Code Co | Written fresh in strict TS from the plan's interfaces |
+| `scripts/budget.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | — |
+| `src/world/matrix.ts` | planned port: AllenCode `src/world/matrix.js` | Chris Allen / Allen Code Co (own work) | JS to strict TS |
+| `src/world/frameMeter.ts` | planned port: AllenCode `src/world/frameMeter.js` | Chris Allen / Allen Code Co (own work) | JS to strict TS |
+| `src/world/governor.ts` | planned port: AllenCode `src/field/governor.js` | Chris Allen / Allen Code Co (own work) | JS to strict TS |
+| `src/world/capabilities.ts` | planned port: AllenCode `src/field/capabilities.js` | Chris Allen / Allen Code Co (own work) | JS to strict TS |
+| `src/world/contextRecovery.ts` | planned port: AllenCode `src/field/contextRecovery.js` | Chris Allen / Allen Code Co (own work) | JS to strict TS |
+| e2e helpers | planned port: AllenCode `e2e/{world,pixels,worldtoggle}.spec.js` | Chris Allen / Allen Code Co (own work) | JS to strict TS |
+| `src/world/types.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | — |
+| `src/world/clock.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | Mirrors `api/_lib/ai/clock.ts` (same zone, same Intl approach) |
+| `src/world/season.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | — |
+| `src/world/hours.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | Closure rules mirror `src/lib/schedule.ts` |
+| `src/world/palette.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | Colors from `src/lib/tokens.ts` |
+| `src/world/sky.ts` | new, 2026-12-04; sun position uses the NOAA general solar position equations (public domain, US government) | Chris Allen / Allen Code Co | — |
+| `src/world/config.ts`, `src/world/worldMode.ts` | new, 2026-12-04 (plan names AllenCode `src/world/worldSwitch.js` as the model; not reachable that day) | Chris Allen / Allen Code Co | Written from the plan's rules |
+| `src/world/worldState.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | — |
+| `playwright.config.ts`, `e2e/plain.spec.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | — |
+| `src/world/matrix.ts`, `src/world/camera.ts` | new, 2026-12-04 (replaces the planned AllenCode port; not reachable that day) | Chris Allen / Allen Code Co | Standard column-major WebGL matrices |
+| `src/world/geometry.ts` | new, 2026-12-04; PRNG is mulberry32 (public domain) | Chris Allen / Allen Code Co | — |
+| `src/world/renderState.ts`, `shaders.ts`, `renderer.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | — |
+| `src/world/particles.ts`, `governor.ts`, `frameMeter.ts`, `capabilities.ts`, `detect.ts` | new, 2026-12-04 (replace the planned AllenCode ports) | Chris Allen / Allen Code Co | — |
+| `src/world/hostLifecycle.ts`, `contextRecovery.ts`, `WorldHost.ts`, `WorldWindow.tsx`, `sceneSpec.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | — |
+| `src/world/scenes/calibration.ts`, `src/world/lab/WorldLab.tsx`, `e2e/engine.spec.ts`, `e2e/labHook.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | Lab is development only |
+| `src/world/scenes/yard.ts`, `e2e/yard.spec.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | The Yard, built from the T2.1 builders in the owner's palette |
+| `src/world/LandingWorld.tsx`, `useWorldMode.ts`, `useStageProgress.ts`, `src/components/HomeHero.tsx`, `e2e/landing.spec.ts` | new, 2026-12-05 | Chris Allen / Allen Code Co | HomeHero holds the approved hero text and photo, moved out of Home.tsx unchanged |
+| `src/world/texture.ts`, `decals.ts`, `PlainViewToggle.tsx`, `e2e/switch.spec.ts` | new, 2026-12-05 | Chris Allen / Allen Code Co | Sign lettering uses the Caveat font (SIL OFL) already on the landing |

@@ -30,7 +30,28 @@ npm run lint       # eslint, type-aware rules + react-hooks
 npm test           # Node's built-in test runner over tests/**/*.test.ts
 npm run build      # typecheck THEN vite build — type errors block a deploy
 npm run preview    # serve the production build
+npm run budget     # after a build: gzip size of every chunk (Tykes World budgets)
+npm run test:e2e   # Playwright browser tests in e2e/ (needs `npx playwright install chromium` once)
 ```
+
+Tykes World (the 3D yard / office / cubby) is being built on the side under
+`src/world/`, off on every side until the owner approves it. Plan:
+`docs/superpowers/plans/2026-11-21-tykes-world.md`; spec beside it under
+`docs/superpowers/specs/`. Numbers live in `docs/WORLD-NUMBERS.md`.
+Preview on the landing with `/?world=1` (variant B, the walk-up, Chris's
+pick) or `/?world=1&variant=a` (the hero card); `WORLD_DEFAULTS` in `src/world/config.ts`
+keeps it off for everyone else. With the world off the landing's `main` must
+stay byte-identical to `e2e/snapshots/home-plain.*.html`. The dev-only lab is
+`/__world-lab` (never in a production build).
+The Yard is the owner's own house (spec
+`docs/superpowers/specs/2026-12-05-yard-her-house-design.md`): keep it hers, and
+never add a house number or anything else that pins the address; the
+reference photo stays out of the repo. `YARD_LAYOUT` in `src/world/scenes/yard.ts`
+is where everything stands.
+In the Yard the front door is the Parent login: an invisible, focusable link
+over the door (no label pill — the owner's call); clicking swings the door open,
+then goes to `/login`. `PublicLayout` uses `overflow-x-clip`, never
+`overflow-x-hidden` — "hidden" breaks the walk-up's sticky stage.
 
 **Non-negotiable:** `npm run lint`, `npm run typecheck` and `npm test` must
 all exit 0 before any change is called done. All three currently exit 0 with

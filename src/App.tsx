@@ -51,6 +51,10 @@ const ParentInvoiceDetail = lazy(() => import('./pages/parent/ParentInvoiceDetai
 const ParentDocuments = lazy(() => import('./pages/parent/ParentDocuments'))
 const ParentMessages = lazy(() => import('./pages/parent/ParentMessages'))
 
+// Tykes World's lab: development only. In a production build DEV is the
+// literal false, so the import and the route below are both removed.
+const WorldLab = import.meta.env.DEV ? lazy(() => import('./world/lab/WorldLab')) : null
+
 function RouteFallback() {
   return (
     <div className="flex min-h-[60vh] items-center justify-center" role="status" aria-live="polite">
@@ -123,6 +127,8 @@ function AnimatedRoutes() {
             <Route path="/parent/documents" element={<ParentDocuments />} />
             <Route path="/parent/messages" element={<ParentMessages />} />
           </Route>
+
+          {import.meta.env.DEV && WorldLab !== null && <Route path="/__world-lab" element={<WorldLab />} />}
 
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -433,5 +433,25 @@
     "notComing": "Not coming that day",
     "upcomingTitle": "Schedule changes coming up",
     "newWeeklyFrom": "New weekly schedule from {{date}}"
+  },
+  "world": {
+    "plainView": "Plain view",
+    "plainViewHint": "Turn off the 3D picture and show the plain page",
+    "sceneLabel": {
+      "yard": "Auntie's yard",
+      "office": "Auntie's office",
+      "cubby": "Your family's cubby"
+    },
+    "sign": {
+      "open": "Open",
+      "closed": "Closed today",
+      "earlyClose": "Closing early"
+    },
+    "summary": {
+      "yard": "A small picture of the daycare's house, yard and big tree, as they look right now in Camp Hill. The sign says {{sign}}.",
+      "office": "Auntie's office. New messages: {{messages}}. New documents: {{documents}}. Notes from Ro waiting: {{approvals}}.",
+      "cubby": "Your family's cubby. New messages: {{messages}}. New documents: {{documents}}. Children here today: {{here}}."
+    },
+    "new": "New"
   }
 }
