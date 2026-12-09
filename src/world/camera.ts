@@ -25,19 +25,28 @@ export function withParallax(camera: Camera, px: number, py: number, amount = 0.
 }
 
 /**
- * The landing's walk up to the door (variant B): from the driveway entrance,
+ * The landing's walk up to the door (variant B): along the sidewalk, into the driveway,
  * past the lawn sign, then across to the step under her striped awning.
  */
 export const YARD_KEYFRAMES: readonly { at: number; eye: Vec3; target: Vec3 }[] = [
-  { at: 0, eye: [8.5, 2.15, 13.1], target: [1.5, 1.75, 3.5] },
-  { at: 0.6, eye: [5.8, 1.85, 9.1], target: [0.8, 1.55, 3.6] },
-  { at: 1, eye: [1.15, 1.65, 7.85], target: [-0.35, 1.32, 3.6] },
+  { at: 0, eye: [15, 1.75, 11.6], target: [1.2, 1.4, 4.1] },
+  { at: 0.35, eye: [8.6, 1.7, 11.2], target: [3.0, 1.1, 4.2] },
+  { at: 0.6, eye: [7.0, 1.68, 7.7], target: [0.6, 1.0, 4.6] },
+  { at: 1, eye: [-0.4, 1.6, 6.3], target: [-0.6, 1.27, 3.6] },
 ]
 
 const YARD_FOV = 38
 
-const smooth = (t: number): number => t * t * (3 - 2 * t)
-const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+// Cubic interpolation keeps the visitor moving through each turn.
+function curve(a: Vec3, b: Vec3, c: Vec3, d: Vec3, t: number): Vec3 {
+  const axis = (k: 0 | 1 | 2) => {
+    const startSlope = (c[k] - a[k]) / 2
+    const endSlope = (d[k] - b[k]) / 2
+    const delta = c[k] - b[k]
+    return b[k] + t * (startSlope + t * (3 * delta - 2 * startSlope - endSlope + t * (startSlope + endSlope - 2 * delta)))
+  }
+  return [axis(0), axis(1), axis(2)]
+}
 
 /** The yard camera at `progress` (0 to 1, clamped), easing through each keyframe. */
 export function yardCamera(progress: number): Camera {
@@ -46,8 +55,14 @@ export function yardCamera(progress: number): Camera {
     const from = YARD_KEYFRAMES[i]
     const to = YARD_KEYFRAMES[i + 1]
     if (from === undefined || to === undefined || p > to.at) continue
-    const t = smooth((p - from.at) / (to.at - from.at))
-    return { eye: lerp(from.eye, to.eye, t), target: lerp(from.target, to.target, t), fov: YARD_FOV }
+    const t = (p - from.at) / (to.at - from.at)
+    const prev = YARD_KEYFRAMES[i - 1] ?? from
+    const next = YARD_KEYFRAMES[i + 2] ?? to
+    return {
+      eye: curve(prev.eye, from.eye, to.eye, next.eye, t),
+      target: curve(prev.target, from.target, to.target, next.target, t),
+      fov: 48,
+    }
   }
   const last = YARD_KEYFRAMES[YARD_KEYFRAMES.length - 1]
   return { eye: last?.eye ?? [0, 2, 10], target: last?.target ?? [0, 1, 0], fov: YARD_FOV }

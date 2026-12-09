@@ -18,6 +18,18 @@ void describe('yardCamera', () => {
     }
   })
 
+  void it('walks the sidewalk and driveway before crossing to the front step', () => {
+    let previous = yardCamera(0).eye
+    let metres = 0
+    for (let i = 1; i <= 100; i += 1) {
+      const eye = yardCamera(i / 100).eye
+      metres += distance(previous, eye)
+      previous = eye
+    }
+    assert.ok(metres >= 17)
+    assert.ok(Math.abs(previous[0] + 0.6) < 0.5 && previous[2] < 6.5)
+  })
+
   void it('clamps outside 0 to 1', () => {
     assert.deepStrictEqual(yardCamera(-3), yardCamera(0))
     assert.deepStrictEqual(yardCamera(7), yardCamera(1))
@@ -30,7 +42,7 @@ void describe('yardCamera', () => {
       assert.ok(distance(camera.eye, key.eye) < 1e-9, `eye at ${key.at}`)
       assert.ok(distance(camera.target, key.target) < 1e-9, `target at ${key.at}`)
     }
-    assert.deepStrictEqual(YARD_KEYFRAMES.map((k) => k.at), [0, 0.6, 1])
+    assert.deepStrictEqual(YARD_KEYFRAMES.map((k) => k.at), [0, 0.35, 0.6, 1])
   })
 })
 

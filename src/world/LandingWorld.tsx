@@ -33,7 +33,7 @@ function useWide(): boolean {
 
 /**
  * Landing variant B (preview with ?world=1&variant=b): the Yard fills the hero
- * and scrolling walks up the path to the front door over 1.5 screens. The text
+ * and scrolling walks up the path to the front door over four screens. The text
  * sits on a translucent panel in the page's own sky color so it reads at any
  * hour; the yard is framed in the open space beside it (above it on a phone).
  * As the walk goes on the panel fades and the door comes to the middle, ready
@@ -45,11 +45,11 @@ export function LandingStage() {
   const wide = useWide()
   const settle = 1 - ease(progress, 0.25, 0.7)
   const framing = wide ? { x: 0.29 * settle, y: 0 } : { x: 0, y: 0 }
-  const panel = 1 - ease(progress, 0.2, 0.5)
+  const panel = 1 - ease(progress, 0.04, 0.20)
   return (
-    <section ref={stage} className="relative h-[250vh]">
+    <section ref={stage} className="relative h-[500vh]">
       <div className="sticky top-0 h-screen overflow-hidden">
-        <div className="w-full" style={{ height: wide ? '100%' : `calc(38svh + (100% - 38svh) * ${ease(progress, 0, 0.24)})` }}>
+        <div className="w-full" style={{ height: wide ? '100%' : `calc(38svh + (100% - 38svh) * ${ease(progress, 0, 0.09)})` }}>
           <WorldWindow side="landing" scene="yard" layout="full" fill progress={progress} framing={framing} hotspots={DOOR_HOTSPOT}>
             <HeroPhoto />
           </WorldWindow>

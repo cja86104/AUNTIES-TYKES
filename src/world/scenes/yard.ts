@@ -138,6 +138,14 @@ export function buildYard(seed: number): SceneSpec {
   }
   add(box([awningWidth, 0.14, 0.03], [door.x, 2.11, FRONT + 0.8]), PALETTE.awningStripe)
 
+  // The stepping stones lead from the inside edge of the drive to the step.
+  for (let i = 0; i <= 10; i += 1) {
+    const t = i / 10
+    const x = 6.55 + (door.x - 6.55) * t
+    const z = 7.65 - 2.55 * t * t
+    add(cylinder(0.34, 0.075, 7, [x, 0, z]), PALETTE.stone)
+  }
+
   // The concrete step.
   add(box([1.7, 0.22, 1.0], [door.x, 0.11, FRONT + 0.5]), PALETTE.sidewalk)
   add(box([1.7, 0.11, 0.38], [door.x, 0.055, FRONT + 1.19]), PALETTE.sidewalk)

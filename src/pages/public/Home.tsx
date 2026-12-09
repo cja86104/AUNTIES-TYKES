@@ -23,7 +23,7 @@ export default function Home() {
     <PageTransition>
       {stage ? (
         // The stage's own height is held while it loads, so nothing below it moves.
-        <Suspense fallback={<section className="relative h-[250vh]" />}>
+        <Suspense fallback={<section className="relative h-[500vh]" />}>
           <LandingStage />
         </Suspense>
       ) : (

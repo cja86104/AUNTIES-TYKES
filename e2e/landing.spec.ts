@@ -141,7 +141,7 @@ test('landing B: the yard stays pinned for the whole walk (no blank screens)', a
   await page.goto('/?world=1&variant=b')
   await waitForWorld(page)
   const height = page.viewportSize()?.height ?? 800
-  for (const screens of [0.5, 1.0, 1.45]) {
+  for (const screens of [0.5, 2, 3.95]) {
     await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * screens))
     await page.waitForTimeout(250)
     const box = await page.locator('[data-world] canvas').boundingBox()
@@ -155,7 +155,7 @@ test('landing B: clicking the front door opens it, then goes to /login', async (
   await page.goto('/?world=1&variant=b')
   await waitForWorld(page)
   const height = page.viewportSize()?.height ?? 800
-  await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * 1.5))
+  await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * 4))
   await page.waitForTimeout(400)
   const door = page.locator('[data-world] a[href="/login"]')
   await expect(door).toBeVisible()
@@ -174,7 +174,7 @@ test('landing B: screenshots along the walk, for review', async ({ page }, info)
   await page.goto('/?world=1&variant=b')
   await waitForWorld(page)
   const height = page.viewportSize()?.height ?? 800
-  for (const [name, screens] of [['start', 0], ['middle', 0.75], ['door', 1.5]] as const) {
+  for (const [name, screens] of [['start', 0], ['middle', 2], ['door', 4]] as const) {
     await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * screens))
     await page.waitForTimeout(700)
     await page.screenshot({ path: `e2e/screenshots/landing-b-${name}.${info.project.name}.png` })
