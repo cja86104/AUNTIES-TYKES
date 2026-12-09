@@ -76,9 +76,9 @@ export function buildYard(seed: number): SceneSpec {
   add(box([L.driveway.width, 0.035, driveTo - driveFrom], [L.driveway.x, 0.018, (driveFrom + driveTo) / 2]), PALETTE.asphalt)
 
   // Snow on the lawns only (the drive and the walk are shovelled).
-  add(patch([[-24, 0.02, L.sidewalkZ - 0.8], [lawnRight, 0.02, L.sidewalkZ - 0.8], [lawnRight, 0.02, -16], [-24, 0.02, -16]], [0, 1, 0], 20, 14), PALETTE.snow, TAG.snowCap)
+  add(patch([[-24, 0.02, L.sidewalkZ - 0.8], [lawnRight, 0.02, L.sidewalkZ - 0.8], [lawnRight, 0.02, -16], [-24, 0.02, -16]], [0, 1, 0], 1, 1), PALETTE.snow, TAG.lawnSnow)
   const lawnFar = L.driveway.x + L.driveway.width / 2
-  add(patch([[lawnFar, 0.02, L.sidewalkZ - 0.8], [24, 0.02, L.sidewalkZ - 0.8], [24, 0.02, -16], [lawnFar, 0.02, -16]], [0, 1, 0], 8, 14), PALETTE.snow, TAG.snowCap)
+  add(patch([[lawnFar, 0.02, L.sidewalkZ - 0.8], [24, 0.02, L.sidewalkZ - 0.8], [24, 0.02, -16], [lawnFar, 0.02, -16]], [0, 1, 0], 1, 1), PALETTE.snow, TAG.lawnSnow)
 
   /* ------------------------------ the house ------------------------------- */
   add(box([HOUSE.width + 0.2, 0.25, HOUSE.depth + 0.2], [0, 0.125, 0]), PALETTE.stone)
@@ -94,8 +94,8 @@ export function buildYard(seed: number): SceneSpec {
   const lift = 0.06
   const eave = HOUSE.height + lift
   const ridge = HOUSE.height + HOUSE.rise + lift
-  add(patch([[roofX - wx, eave, wz], [roofX + wx, eave, wz], [roofX + wx, ridge, 0], [roofX - wx, ridge, 0]], [0, wz, HOUSE.rise], 16, 4), PALETTE.snow, TAG.snowCap)
-  add(patch([[roofX + wx, eave, -wz], [roofX - wx, eave, -wz], [roofX - wx, ridge, 0], [roofX + wx, ridge, 0]], [0, wz, -HOUSE.rise], 16, 4), PALETTE.snow, TAG.snowCap)
+  add(patch([[roofX - wx, eave, wz], [roofX + wx, eave, wz], [roofX + wx, ridge, 0], [roofX - wx, ridge, 0]], [0, wz, HOUSE.rise], 1, 1), PALETTE.snow, TAG.roofSnow)
+  add(patch([[roofX + wx, eave, -wz], [roofX - wx, eave, -wz], [roofX - wx, ridge, 0], [roofX + wx, ridge, 0]], [0, wz, -HOUSE.rise], 1, 1), PALETTE.snow, TAG.roofSnow)
 
   // Faint siding lines across the front.
   for (let y = 0.4; y < HOUSE.height - 0.1; y += 0.3) add(box([HOUSE.width, 0.025, 0.012], [0, y, FRONT + 0.006]), PALETTE.sidingLine)
@@ -124,7 +124,7 @@ export function buildYard(seed: number): SceneSpec {
   // the warm hall shows behind.
   const door = L.door
   const hinge: Vec3 = [door.x - door.width / 2, 1.1, FRONT + 0.05]
-  add(box([door.width + 0.2, door.height + 0.15, 0.06], [door.x, 0.25 + door.height / 2 + 0.07, FRONT + 0.02]), PALETTE.trim)
+  add(box([door.width + 0.2, door.height + 0.15, 0.06], [door.x, 0.25 + door.height / 2 + 0.07, FRONT + 0.02]), PALETTE.sidewalk)
   add(box([door.width, door.height, 0.02], [door.x, 0.25 + door.height / 2, FRONT + 0.055]), PALETTE.doorway)
   add(box([door.width, door.height, 0.08], [door.x, 0.25 + door.height / 2, FRONT + 0.11]), PALETTE.door, TAG.door)
   add(box([0.09, 0.09, 0.06], [door.x + door.width / 2 - 0.13, 1.25, FRONT + 0.17]), PALETTE.window, TAG.door)
@@ -236,6 +236,19 @@ export function buildYard(seed: number): SceneSpec {
   const autumn = [PALETTE.canopyGold, PALETTE.canopyOrange, PALETTE.canopyRose, PALETTE.canopyGold] as const
   const tallTree = (x: number, z: number, height: number) => {
     add(cylinder(0.32, height * 0.6, 8, [x, 0, z]), PALETTE.trunk)
+    // These forks sit inside the summer crown and stay visible after leaf fall.
+    const fork: Vec3 = [x, height * 0.59, z]
+    for (let limb = 0; limb < 5; limb += 1) {
+      const angle = x + limb * 2.4
+      const dx = Math.cos(angle)
+      const dz = Math.sin(angle)
+      const elbow: Vec3 = [x + 1.15 * dx, fork[1] + 0.7 + limb * 0.32, z + dz]
+      add(beam(fork, elbow, 0.24), PALETTE.trunk)
+      for (const side of [-1, 1]) {
+        const tip: Vec3 = [elbow[0] + dx + side * dz * 0.65, elbow[1] + 1.3 + limb * 0.15, elbow[2] + dz - side * dx * 0.65]
+        add(beam(elbow, tip, 0.11), PALETTE.trunk)
+      }
+    }
     const lumps: [Vec3, number][] = [[[0, 0, 0], 2.6], [[1.6, -0.6, 0.6], 2.0], [[-1.7, -0.4, -0.3], 2.1], [[0.3, 1.6, -0.4], 1.9], [[-0.6, -1.4, 1.1], 1.7]]
     lumps.forEach(([o, r], i) => {
       add(blob(r, 1, Math.floor(random() * 1e6), 0.85, [x + o[0], height - 2.2 + o[1], z + o[2]]), autumn[i % autumn.length] ?? PALETTE.canopyGold, TAG.canopy)

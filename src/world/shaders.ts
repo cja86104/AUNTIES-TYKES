@@ -43,7 +43,6 @@ export const SKY_FRAGMENT = `#version 300 es
 precision highp float;
 ${STATE}
 uniform float uTime;
-/** Where the true horizon crosses the screen, 0 (bottom) to 1 (top); the gradient starts there. */
 uniform float uHorizon;
 in vec2 vUv;
 out vec4 outColor;
@@ -69,7 +68,6 @@ layout(location = 4) in float aVar;
 uniform mat4 uViewProj;
 uniform float uTime;
 ${STATE}
-/** Where the front door is hinged (its left edge). */
 uniform vec3 uDoorHinge;
 out vec3 vColor;
 out vec3 vNormal;
@@ -78,7 +76,6 @@ flat out float vTag;
 flat out float vVar;
 void main() {
   vec3 p = aPos;
-  // The canopy sways in a light breeze, more the higher it is.
   if (abs(aTag - 1.0) < 0.05) {
     float lift = max(p.y - 1.5, 0.0);
     float w = sin(uTime * 0.9 + p.x * 0.8 + aVar * 6.2831) * 0.035 * lift;
@@ -86,7 +83,6 @@ void main() {
     p.z += w * 0.6;
   }
   vec3 n = aNormal;
-  // The front door swings out on its hinge as it opens.
   if (abs(aTag - 11.0) < 0.05) {
     float a = S_DOOR * 1.25;
     float c = cos(a);
@@ -111,12 +107,10 @@ uniform vec3 uEye;
 uniform vec2 uFogRange;
 uniform vec3 uCanopy[4];
 uniform vec3 uBlossom;
-/** The maple's spring and autumn reds. */
 uniform vec3 uMaple[2];
 uniform vec3 uSnow;
 uniform vec3 uWindowDark;
 uniform vec3 uSignOff;
-/** The rainbow-wall photo on the porch wall, and the sign's lettering (T3.5). */
 uniform sampler2D uPhoto;
 uniform float uHasPhoto;
 uniform vec4 uPhotoRect;
@@ -144,34 +138,32 @@ void main() {
   float emissive = 0.0;
 
   if (tag == 1) {
-    // Canopy: thins as the leaves fall; blossom shows on bare spring branches.
     float shown = max(S_LEAF, S_BLOSSOM * 0.7);
     if (vVar > shown) discard;
-    // Each clump turns as a whole to its own autumn hue (its vertex color);
-    // the facets only vary a little in shade.
     base = mix(uCanopy[0], vColor, S_TURN) * (0.9 + 0.2 * fract(vVar * 13.7));
     if (vVar > S_LEAF) base = uBlossom;
     else base = mix(base, uBlossom, S_BLOSSOM * 0.35 * step(0.6, fract(vVar * 7.0)));
   } else if (tag == 12) {
-    // Her Japanese maple: burgundy all summer, bright red as the leaves come
-    // in, scarlet before they drop; thins like the canopy, no blossom.
     if (vVar > S_LEAF) discard;
     base = mix(vColor, uMaple[1], S_TURN) * (0.9 + 0.2 * fract(vVar * 13.7));
     base = mix(base, uMaple[0], (1.0 - S_LEAF) * 0.7);
-  } else if (tag == 2) {
-    // Snow settles in soft drifts that grow with the season: a smooth pattern
-    // over the ground and roofs, cut per pixel, never per triangle.
-    float drift = 0.5 + 0.25 * (sin(vWorld.x * 1.7 + vWorld.z * 0.9) + sin(vWorld.z * 2.3 - vWorld.x * 1.1));
-    if (drift > S_SNOW * 1.15 - 0.05) discard;
+  } else if (tag == 2 || tag == 13 || tag == 14) {
+    if (S_SNOW <= 0.0) discard;
+    vec2 p = vWorld.xz;
+    float ripple = sin(p.x * 0.83 + sin(p.y)) * 0.09 + sin(p.x * 2.1 - p.y * 0.7) * 0.035;
+    float melt = 0.44 + 0.24 * sin(p.x * 0.36 + p.y * 0.65);
+    if (tag == 13) melt = 0.12 + 0.70 * smoothstep(0.2, 4.5, abs(p.y - 4.6));
+    if (tag == 14) melt = 0.82 - 0.66 * smoothstep(0.2, 4.2, abs(p.y));
+    if (S_SNOW < melt + ripple) discard;
     base = uSnow;
+  } else if (tag == 11) {
+    base *= mix(0.98, 0.60, smoothstep(1.45, 2.25, vWorld.y));
   } else if (tag == 3) {
     base = mix(uWindowDark, vColor, S_GLOW);
     emissive = S_GLOW * 0.85;
   } else if (tag == 4) {
     base = mix(uSignOff, vColor, S_SIGN);
     emissive = S_SIGN * 0.5;
-    // Lettering on the front face only: the top half of the texture says
-    // open, the bottom half closed.
     if (uHasSignText > 0.5 && vNormal.z > 0.9) {
       vec2 uv = (vWorld.xy - uSignRect.xy) / (uSignRect.zw - uSignRect.xy);
       if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
@@ -190,7 +182,6 @@ void main() {
   } else if (tag == 8) {
     if (S_MAILBOX < 0.5) discard;
   } else if (tag == 10) {
-    // The photo, cropped like the landing's hero (cover, held a third down).
     if (uHasPhoto > 0.5 && vNormal.z > 0.9) {
       vec2 uv = (vWorld.xy - uPhotoRect.xy) / (uPhotoRect.zw - uPhotoRect.xy);
       base = texture(uPhoto, uv * uPhotoUv.xy + uPhotoUv.zw).rgb;
@@ -232,14 +223,12 @@ void main() {
   float t = uTime;
   float turn = aPhase * 6.2831;
   if (uKind <= 2) {
-    // leaf 0, petal 1, snow 2: fall and wrap, drifting side to side.
     float span = max(uMax.y - uMin.y, 0.001);
     p.y = uMax.y - mod((uMax.y - aPos.y) + aSpeed * t, span);
     float sway = uKind == 2 ? 0.15 : 0.45;
     p.x += sin(t * aSpeed * 2.3 + turn) * sway;
     p.z += cos(t * aSpeed * 1.7 + turn) * sway * 0.6;
   } else {
-    // mote 3, firefly 4: a slow wander around where they started.
     p += vec3(sin(t * aSpeed + turn), sin(t * aSpeed * 0.7 + turn * 0.5) * 0.5, cos(t * aSpeed * 0.9 + turn * 0.7)) * 0.4;
   }
   vec4 clip = uViewProj * vec4(p, 1.0);

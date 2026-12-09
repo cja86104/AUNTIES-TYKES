@@ -15,7 +15,7 @@ export interface MeshPart {
  * Per-vertex tags the shaders act on. A backpack's hook number rides in the
  * tenths: hook 2 is `TAG.backpack + 0.2`.
  */
-export const TAG = { solid: 0, canopy: 1, snowCap: 2, window: 3, sign: 4, shadow: 5, backpack: 6, papers: 7, flag: 8, lamp: 9, photo: 10, door: 11, maple: 12 } as const
+export const TAG = { solid: 0, canopy: 1, snowCap: 2, window: 3, sign: 4, shadow: 5, backpack: 6, papers: 7, flag: 8, lamp: 9, photo: 10, door: 11, maple: 12, lawnSnow: 13, roofSnow: 14 } as const
 
 /** Floats per vertex: position 3, normal 3, color 3, tag 1, variation 1. */
 export const STRIDE = 11

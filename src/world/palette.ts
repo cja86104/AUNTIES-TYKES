@@ -65,7 +65,7 @@ export const PALETTE = Object.freeze({
   wall: blend('white', 'sunnyTint', 0.25),
   sidingLine: blend('white', 'canvasTop', 0.45),
   trim: base('white'),
-  roof: blend('canvasBottom', 'ink', 0.5),
+  roof: blend('canvasBottom', 'ink', 0.65),
   brick: blend('roseInk', 'sunnyInk', 0.45),
   /** The bay window's little roof. */
   bonnet: blend('sunnyInk', 'ink', 0.45),
