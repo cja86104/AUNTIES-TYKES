@@ -195,11 +195,12 @@ test('landing B: the yard stays pinned for the whole walk (no blank screens)', a
   await waitForWorld(page)
   const height = page.viewportSize()?.height ?? 800
   for (const screens of [0.5, 2, 3.95]) {
-    await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * screens))
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), Math.round(height * screens))
     await page.waitForTimeout(250)
     const box = await page.locator('[data-world] canvas').boundingBox()
     expect(box, `canvas at ${screens} screens`).not.toBeNull()
-    expect(Math.abs(box?.y ?? 999), `canvas top at ${screens} screens`).toBeLessThan(2)
+    const viewportOffset = await page.evaluate(() => window.visualViewport?.offsetTop ?? 0)
+    expect(Math.abs((box?.y ?? 999) + viewportOffset), `canvas top at ${screens} screens`).toBeLessThan(2)
     expect(box?.height ?? 0).toBeGreaterThan(height - 2)
   }
   // The walk has reached the door by the last pinned screen: the door is near the middle.
@@ -207,6 +208,28 @@ test('landing B: the yard stays pinned for the whole walk (no blank screens)', a
   const width = page.viewportSize()?.width ?? 1440
   expect(door, 'the door at the end of the walk').not.toBeNull()
   expect(Math.abs((door?.x ?? 0) + (door?.width ?? 0) / 2 - width / 2), 'door centred').toBeLessThan(width * 0.15)
+})
+
+test('landing B: the doorstep holds for two seconds before downward scrolling resumes', async ({ page }) => {
+  await page.goto('/?world=1&variant=b')
+  await waitForWorld(page)
+  const stop = await page.locator('main section').first().evaluate((stage) => {
+    const panel = stage.firstElementChild
+    if (!(panel instanceof HTMLElement)) throw new Error('Walk-up panel missing')
+    return Math.round(window.scrollY + stage.getBoundingClientRect().bottom - panel.offsetHeight)
+  })
+  const beyondDoor = () => page.evaluate((y) => window.scrollTo({ top: y + 220, behavior: 'instant' }), stop)
+  const scrollY = () => page.evaluate(() => window.scrollY)
+  await beyondDoor()
+  await expect.poll(async () => Math.abs(await scrollY() - stop)).toBeLessThan(2)
+  await page.waitForTimeout(1300)
+  await beyondDoor()
+  await expect.poll(async () => Math.abs(await scrollY() - stop)).toBeLessThan(2)
+  await expect(page.locator('[data-world] a[href="/login"]')).toBeVisible()
+  await page.waitForTimeout(850)
+  await beyondDoor()
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  expect(await scrollY()).toBeGreaterThan(stop + 100)
 })
 
 test('landing B: clicking the front door opens it, then goes to /login', async ({ page }) => {

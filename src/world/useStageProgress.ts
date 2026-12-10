@@ -5,28 +5,40 @@
  */
 import { useEffect, useState, type RefObject } from 'react'
 
+const DOOR_PAUSE_MS = 2000
+
 export function useStageProgress(stage: RefObject<HTMLElement | null>): number {
   const [progress, setProgress] = useState(0)
   useEffect(() => {
-    let frame = 0
+    let previousTravel: number | null = null
+    let holdUntil = 0
+    let armed = true
     const measure = () => {
-      frame = 0
       const element = stage.current
       if (element === null) return
       const travelled = -element.getBoundingClientRect().top
       const span = Math.max(1, element.offsetHeight - (element.firstElementChild?.clientHeight ?? window.innerHeight))
+      const now = performance.now()
+      // Start only on a forward crossing. A restored page below the yard
+      // should stay there. Allow another pause after walking back up the path.
+      if (previousTravel !== null && armed && previousTravel < span && travelled >= span) {
+        holdUntil = now + DOOR_PAUSE_MS
+        armed = false
+      }
+      if (travelled < span - 1) holdUntil = 0
+      if (travelled < span * 0.9) armed = true
+      previousTravel = travelled
+      if (now < holdUntil && travelled > span) {
+        window.scrollTo({ top: window.scrollY - (travelled - span), behavior: 'instant' })
+      }
       setProgress(Math.max(0, Math.min(1, travelled / span)))
     }
-    const onScroll = () => {
-      if (frame === 0) frame = requestAnimationFrame(measure)
-    }
     measure()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
+    window.addEventListener('scroll', measure, { passive: true })
+    window.addEventListener('resize', measure)
     return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('scroll', measure)
+      window.removeEventListener('resize', measure)
     }
   }, [stage])
   return progress
