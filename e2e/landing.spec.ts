@@ -210,26 +210,40 @@ test('landing B: the yard stays pinned for the whole walk (no blank screens)', a
   expect(Math.abs((door?.x ?? 0) + (door?.width ?? 0) / 2 - width / 2), 'door centred').toBeLessThan(width * 0.15)
 })
 
-test('landing B: the doorstep holds for two seconds before downward scrolling resumes', async ({ page }) => {
+test('landing B: the doorstep holds for half a second before downward scrolling resumes', async ({ page }) => {
   await page.goto('/?world=1&variant=b')
   await waitForWorld(page)
+  // The entrance animation translates the stage's parent. Measure the door
+  // once the walk is in its final position.
+  await page.waitForFunction(() => {
+    const parent = document.querySelector('main section')?.parentElement
+    return parent && getComputedStyle(parent).transform === 'none'
+  })
   const stop = await page.locator('main section').first().evaluate((stage) => {
     const panel = stage.firstElementChild
     if (!(panel instanceof HTMLElement)) throw new Error('Walk-up panel missing')
     return Math.round(window.scrollY + stage.getBoundingClientRect().bottom - panel.offsetHeight)
   })
-  const beyondDoor = () => page.evaluate((y) => window.scrollTo({ top: y + 220, behavior: 'instant' }), stop)
-  const scrollY = () => page.evaluate(() => window.scrollY)
-  await beyondDoor()
-  await expect.poll(async () => Math.abs(await scrollY() - stop)).toBeLessThan(2)
-  await page.waitForTimeout(1300)
-  await beyondDoor()
-  await expect.poll(async () => Math.abs(await scrollY() - stop)).toBeLessThan(2)
-  await expect(page.locator('[data-world] a[href="/login"]')).toBeVisible()
-  await page.waitForTimeout(850)
-  await beyondDoor()
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-  expect(await scrollY()).toBeGreaterThan(stop + 100)
+  const elapsed = await page.evaluate((doorY) => new Promise<number>((resolve) => {
+    let arrival: number | undefined
+    const push = () => window.scrollTo({ top: doorY + 220, behavior: 'instant' })
+    // Sample actual scroll events in the browser. A round trip to the test
+    // runner can take longer than the pause on a software-rendered device.
+    const onScroll = () => {
+      const now = performance.now()
+      if (arrival === undefined && Math.abs(window.scrollY - doorY) < 2) arrival = now
+      if (arrival !== undefined && window.scrollY > doorY + 100) {
+        window.clearInterval(attempts)
+        window.removeEventListener('scroll', onScroll)
+        resolve(now - arrival)
+      }
+    }
+    window.addEventListener('scroll', onScroll)
+    const attempts = window.setInterval(push, 40)
+    push()
+  }), stop)
+  expect(elapsed).toBeGreaterThanOrEqual(495)
+  expect(elapsed).toBeLessThan(1000)
 })
 
 test('landing B: clicking the front door opens it, then goes to /login', async ({ page }) => {

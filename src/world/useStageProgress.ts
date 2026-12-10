@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type RefObject } from 'react'
 
-const DOOR_PAUSE_MS = 2000
+const DOOR_PAUSE_MS = 500
 
 export function useStageProgress(stage: RefObject<HTMLElement | null>): number {
   const [progress, setProgress] = useState(0)
