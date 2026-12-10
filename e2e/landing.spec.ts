@@ -210,7 +210,7 @@ test('landing B: the yard stays pinned for the whole walk (no blank screens)', a
   expect(Math.abs((door?.x ?? 0) + (door?.width ?? 0) / 2 - width / 2), 'door centred').toBeLessThan(width * 0.15)
 })
 
-test('landing B: the doorstep holds for half a second before downward scrolling resumes', async ({ page }) => {
+test('landing B: one scroll carries past the doorstep without snapping back', async ({ page }) => {
   await page.goto('/?world=1&variant=b')
   await waitForWorld(page)
   // The entrance animation translates the stage's parent. Measure the door
@@ -224,26 +224,12 @@ test('landing B: the doorstep holds for half a second before downward scrolling 
     if (!(panel instanceof HTMLElement)) throw new Error('Walk-up panel missing')
     return Math.round(window.scrollY + stage.getBoundingClientRect().bottom - panel.offsetHeight)
   })
-  const elapsed = await page.evaluate((doorY) => new Promise<number>((resolve) => {
-    let arrival: number | undefined
-    const push = () => window.scrollTo({ top: doorY + 220, behavior: 'instant' })
-    // Sample actual scroll events in the browser. A round trip to the test
-    // runner can take longer than the pause on a software-rendered device.
-    const onScroll = () => {
-      const now = performance.now()
-      if (arrival === undefined && Math.abs(window.scrollY - doorY) < 2) arrival = now
-      if (arrival !== undefined && window.scrollY > doorY + 100) {
-        window.clearInterval(attempts)
-        window.removeEventListener('scroll', onScroll)
-        resolve(now - arrival)
-      }
-    }
-    window.addEventListener('scroll', onScroll)
-    const attempts = window.setInterval(push, 40)
-    push()
-  }), stop)
-  expect(elapsed).toBeGreaterThanOrEqual(495)
-  expect(elapsed).toBeLessThan(1000)
+  const afterScroll = await page.evaluate(async (doorY) => {
+    window.scrollTo({ top: doorY + 220, behavior: 'instant' })
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    return window.scrollY
+  }, stop)
+  expect(afterScroll).toBeGreaterThan(stop + 100)
 })
 
 test('landing B: clicking the front door opens it, then goes to /login', async ({ page }) => {
@@ -251,11 +237,9 @@ test('landing B: clicking the front door opens it, then goes to /login', async (
   await waitForWorld(page)
   const height = page.viewportSize()?.height ?? 800
   await page.evaluate((y) => window.scrollTo(0, y), Math.round(height * 4))
-  await page.waitForTimeout(400)
   const door = page.locator('[data-world] a[href="/login"]')
   await expect(door).toBeVisible()
-  const box = await door.boundingBox()
-  expect(box?.width ?? 0).toBeGreaterThan(40)
+  await expect.poll(async () => (await door.boundingBox())?.width ?? 0).toBeGreaterThan(40)
   const started = Date.now()
   await door.click()
   await expect(page).toHaveURL(/\/login$/)
