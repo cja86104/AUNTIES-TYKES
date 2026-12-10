@@ -24,10 +24,8 @@ const DIST = 'dist'
 const BUDGETS: readonly Budget[] = [
   { name: 'entry script', limitKb: 100.7, match: (file, entry) => file === entry.script },
   { name: 'entry css', limitKb: 11.0, match: (file, entry) => file === entry.style },
-  // 16.6 kB at T3.3; 17.8 kB at T3.5 (porch photo, sign lettering; the lab's
-  // debug code made development-only). Limit = 17.8 plus 5 %. Plan T2.5:
-  // raises under 30 kB are recorded here, over 30 kB need Chris's approval.
-  { name: 'world chunk', limitKb: 18.7, match: (file) => /^assets\/WorldHost-[^/]+\.js$/.test(file) },
+  // Approved yard: 22.22 kB gzip plus 5%, rounded up to the next 0.1 kB.
+  { name: 'world chunk', limitKb: 23.4, match: (file) => /^assets\/WorldHost-[^/]+\.js$/.test(file) },
   { name: 'other script chunk', limitKb: 61.8, match: (file) => file.endsWith('.js') },
 ]
 

@@ -11,7 +11,7 @@ judge phone GPU work, so the iPhone reading is the one that counts.
 | Measure | Target |
 |---|---|
 | Entry script growth | at most 1.5 kB gzip over row zero |
-| World chunk | T2 measurement plus 5 % (provisional 30 kB) |
+| World chunk | 23.4 kB gzip for the approved yard |
 | CLS, world on or off | under 0.1 |
 | iPhone frame time | median 16.7 ms, p95 at most 25 ms |
 | Desktop frame time | median at most 8 ms |
@@ -25,6 +25,7 @@ judge phone GPU work, so the iPhone reading is the one that counts.
 | T3.3 (landing wired, world off by default) | 2026-12-05 | 100.0 (+0.8 over row zero; cap 100.7) | 10.6 | 58.8 | 16.6 (limit set to 17.5) | Chris's Windows build. LandingWorld chunk 1.7 kB, loaded only with the world on. |
 | T3.5 (photo, lettering, footer switch) | 2026-12-05 | 100.5 (+1.3; cap 100.7) | 10.7 | 58.8 | 17.8 (limit 18.7) | Chris's Windows build. Lab debug code now dropped from production. Entry has 0.2 kB headroom left: T4/T5 world code must load on demand. |
 | Yard signs, string lights, walk hint, no text panel, builder credit (2026-12-09) | 2026-12-09 | 100.7 (+0.3 over the same build of a7027ed; at the cap) | 11.0 (at the cap) | 58.8 | 22.2 (**OVER** 18.7; a7027ed on the same build already 19.2) | Claude's Linux build (a copy with Linux packages), not Chris's Windows build, so re-measure there. The world chunk was over its limit before this change (the 2026-12-05 house remodel); these changes add 3.0 kB (Fraunces lettering and paragraph wrapping, plaque/turnY, sign and bulb shaders, the string-light layout, the phone-width camera fit, the builder's sign). Entry CSS reached its 11.0 kB cap with the credit pill's classes. The lights add no scene vertices (549 bulbs as points; the Yard stays at 36,026 vertices). Limit left as it is for Chris to decide. |
+| Approved yard with linked builder sign and plain-hero fallback | 2026-12-10 | 100.7 | 10.9 | 58.8 (vendor-supabase) | 22.22 | Windows production build of `cb26ac5`. Chris approved the 23.4 kB limit, calculated from the measured size plus 5%, rounded up to 0.1 kB. |
 
 ## Frame time (ms)
 
