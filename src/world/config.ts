@@ -9,7 +9,7 @@ import type { Side } from './types.ts'
 export const WORLD_STORAGE_KEY = 'tykes:world'
 
 export const WORLD_DEFAULTS: Readonly<Record<Side, boolean>> = Object.freeze({
-  landing: false,
+  landing: true,
   admin: false,
   parent: false,
 })

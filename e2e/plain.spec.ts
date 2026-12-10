@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 test('landing, world off: headline, paragraph, buttons and note are present', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?world=0')
   // Scoped to the page body: the header also has a "Parent Login" button and
   // the footer a "Get in touch" link, and those are not what this test is about.
   const main = page.getByRole('main')
@@ -29,14 +29,14 @@ test('landing, world off: headline, paragraph, buttons and note are present', as
 test('landing, world off: no canvas and no WorldHost chunk requested', async ({ page }) => {
   const requested: string[] = []
   page.on('request', (request) => requested.push(request.url()))
-  await page.goto('/')
+  await page.goto('/?world=0')
   await page.waitForLoadState('networkidle')
   expect(await page.locator('canvas').count()).toBe(0)
   expect(requested.filter((url) => /WorldHost/.test(url))).toEqual([])
 })
 
 test('landing, world off: main markup matches row zero', async ({ page }, testInfo) => {
-  await page.goto('/')
+  await page.goto('/?world=0')
   await page.waitForLoadState('networkidle')
   // Let the hero's entrance animations finish so their inline styles settle.
   await page.waitForTimeout(1500)

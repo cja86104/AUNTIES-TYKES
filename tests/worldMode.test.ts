@@ -28,17 +28,17 @@ void describe('worldModeFrom', () => {
     assert.equal(worldModeFrom({ ...base, stored: '1' }), true)
   })
 
-  void it('then the side default, which is off until the owner approves it', () => {
+  void it('then the side default, with only the public landing enabled', () => {
     for (const side of ['landing', 'admin', 'parent'] as const) {
       assert.equal(worldModeFrom({ ...base, side }), WORLD_DEFAULTS[side])
-      assert.equal(WORLD_DEFAULTS[side], false)
+      assert.equal(WORLD_DEFAULTS[side], side === 'landing')
     }
     assert.deepStrictEqual(Object.keys(WORLD_DEFAULTS).sort(), ['admin', 'landing', 'parent'])
   })
 
   void it('ignores a flag or stored value that is neither 0 nor 1', () => {
     assert.equal(worldModeFrom({ ...base, flag: 'yes', stored: '1' }), true)
-    assert.equal(worldModeFrom({ ...base, flag: null, stored: 'maybe' }), false)
+    assert.equal(worldModeFrom({ ...base, flag: null, stored: 'maybe' }), true)
   })
 
   void it('remembers the choice under one key', () => {

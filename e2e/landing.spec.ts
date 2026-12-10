@@ -59,7 +59,7 @@ const cls = (page: Page) => page.evaluate(() => (window as unknown as ShiftStore
 const clsSources = (page: Page) => page.evaluate(() => (window as unknown as ShiftStore).__clsSources.join('\n'))
 
 test('landing, world off: main markup equals the row-zero snapshot', async ({ page }, testInfo) => {
-  await page.goto('/')
+  await page.goto('/?world=0')
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(1500)
   const file = `e2e/snapshots/home-plain.${testInfo.project.name}.html`
@@ -101,12 +101,12 @@ for (const [label, instant] of [['03:00', '2026-11-21T08:00:00Z'], ['12:00', '20
   })
 }
 
-for (const query of ['', '?world=1&variant=a', '?world=1&variant=b']) {
-  const name = query === '' ? 'world off' : query.includes('variant=b') ? 'B' : 'A'
+for (const query of ['?world=0', '?world=1&variant=a', '?world=1&variant=b']) {
+  const name = query === '?world=0' ? 'world off' : query.includes('variant=b') ? 'B' : 'A'
   test(`landing ${name}: CLS below 0.1`, async ({ page }) => {
     await trackLayoutShift(page)
     await page.goto(`/${query}`)
-    if (query === '') await page.waitForLoadState('networkidle')
+    if (query === '?world=0') await page.waitForLoadState('networkidle')
     else await waitForWorld(page)
     await page.waitForTimeout(1000)
     expect(await cls(page), `what moved:\n${await clsSources(page)}`).toBeLessThan(0.1)
@@ -185,7 +185,7 @@ test('landing B: terminal graphics failure restores the plain hero and keeps the
 })
 
 test('landing, world off: no builder credit anywhere', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?world=0')
   await page.waitForLoadState('networkidle')
   await expect(page.locator('a[href^="https://allencodeco.com/"]')).toHaveCount(0)
 })
