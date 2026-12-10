@@ -179,6 +179,15 @@ export function buildYard(seed: number): SceneSpec {
   }
   add(box([0.05, 0.05, 0.03], nail), PALETTE.ribbon, TAG.door)
 
+  // A fixed porch sconce above the mailbox, clear of the swinging door.
+  const porchLight: Vec3 = [door.x + 0.7, 1.98, FRONT + 0.32]
+  const [lx, ly, lz] = porchLight
+  add(box([0.14, 0.23, 0.28], [lx, ly, FRONT + 0.14]), PALETTE.shutter)
+  add(box([0.16, 0.21, 0.16], porchLight), PALETTE.bulbWhite, TAG.porchGlass)
+  for (const dy of [-0.12, 0.12]) {
+    add(box([0.21, 0.04, 0.21], [lx, ly + dy, lz]), PALETTE.shutter)
+  }
+
   // The mailbox on the wall right of the door, with its little flag.
   const mailbox: Vec3 = [door.x + 0.95, 1.6, FRONT + 0.09]
   add(box([0.34, 0.42, 0.16], mailbox), PALETTE.mailbox)
@@ -392,6 +401,7 @@ export function buildYard(seed: number): SceneSpec {
       photo: [photo.x - photo.width / 2, photo.y - photo.height / 2, photo.x + photo.width / 2, photo.y + photo.height / 2],
     },
     lettering,
+    porchLight,
     lights: lights.done(),
     leafBounds: { min: [maple[0] - 5, 0, maple[2] - 4.6], max: [maple[0] + 5, mapleTop + 2.8, maple[2] + 4.6] },
     parallax: 0.4,

@@ -115,6 +115,7 @@ uniform vec3 uBlossom;
 uniform vec3 uMaple[2];
 uniform vec3 uSnow;
 uniform vec3 uWindowDark;
+uniform vec4 uPorchLight;
 uniform vec3 uSignOff;
 uniform sampler2D uPhoto;
 uniform float uHasPhoto;
@@ -148,6 +149,7 @@ void main() {
   int tag = int(floor(vTag + 0.001));
   vec3 base = vColor;
   float emissive = 0.0;
+  float dusk = uPorchLight.w * (1.0 - smoothstep(0.0, 0.5, S_SUN_I));
 
   if (tag == 1) {
     float shown = max(S_LEAF, S_BLOSSOM * 0.7);
@@ -168,6 +170,8 @@ void main() {
     if (tag == 14) melt = 0.82 - 0.66 * smoothstep(0.2, 4.2, abs(p.y));
     if (S_SNOW < melt + ripple) discard;
     base = uSnow;
+  } else if (tag == 18) {
+    emissive = dusk;
   } else if (tag == 11) {
     base *= mix(0.98, 0.60, smoothstep(1.45, 2.25, vWorld.y));
   } else if (tag == 3) {
@@ -224,6 +228,14 @@ void main() {
   vec3 n = normalize(vNormal);
   float hemi = 0.6 + 0.4 * (n.y * 0.5 + 0.5);
   vec3 light = S_AMBIENT * S_AMB_I * hemi + S_SUN_COLOR * S_SUN_I * max(dot(n, normalize(S_SUN_DIR)), 0.0);
+  // Light the painted surface, including its ink, from a fixed point on the wall.
+  if (dusk > 0.0) {
+    vec3 towardLamp = uPorchLight.xyz - vWorld;
+    float dist2 = dot(towardLamp, towardLamp);
+    float falloff = 1.0 - smoothstep(0.04, 3.24, dist2);
+    float facing = max(0.0, dot(n, towardLamp) * inversesqrt(max(dist2, 0.001)));
+    light += vec3(1.0, 0.91, 0.75) * dusk * falloff * (0.95 + 0.6 * facing);
+  }
   vec3 color = mix(base * light, base, emissive);
   float fog = clamp((distance(vWorld, uEye) - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   outColor = vec4(mix(color, S_FOG, fog * 0.85), 1.0);

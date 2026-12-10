@@ -33,7 +33,7 @@ export interface ParticleBatch {
 export interface WorldRenderer {
   readonly canvas: HTMLCanvasElement
   readonly gl: WebGL2RenderingContext
-  setScene(scene: SceneBuffer): void
+  setScene(scene: SceneBuffer, porchLight?: Vec3): void
   setState(state: RenderState): void
   setFog(near: number, far: number): void
   setParticles(batches: readonly ParticleBatch[]): void
@@ -139,7 +139,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   const skyU = locations(gl, sky, ['uState', 'uTime', 'uHorizon'] as const)
   const sceneU = locations(gl, scene, [
     'uState', 'uViewProj', 'uTime', 'uEye', 'uFogRange', 'uCanopy', 'uBlossom', 'uMaple', 'uSnow', 'uWindowDark', 'uSignOff',
-    'uPhoto', 'uHasPhoto', 'uPhotoRect', 'uPhotoUv', 'uSignText', 'uHasSignText', 'uSignRect', 'uSignInk', 'uDoorHinge',
+    'uPhoto', 'uHasPhoto', 'uPhotoRect', 'uPhotoUv', 'uSignText', 'uHasSignText', 'uSignRect', 'uSignInk', 'uDoorHinge', 'uPorchLight',
     'uLetters', 'uHasLetters', 'uLetterCenter', 'uLetterFrame', 'uLetterRow',
   ] as const)
   const particleU = locations(gl, particles, [
@@ -305,7 +305,10 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier): Worl
   return {
     canvas,
     gl,
-    setScene(buffer) {
+    setScene(buffer, porchLight) {
+      gl.useProgram(scene)
+      if (porchLight) gl.uniform4f(sceneU.uPorchLight, ...porchLight, 1)
+      else gl.uniform4f(sceneU.uPorchLight, 0, 0, 0, 0)
       gl.bindVertexArray(sceneVao)
       gl.bindBuffer(gl.ARRAY_BUFFER, sceneVbo)
       gl.bufferData(gl.ARRAY_BUFFER, buffer.vertices, gl.STATIC_DRAW)

@@ -302,7 +302,7 @@ function activate(slot: Slot): void {
     }
     spec = build({ side: slot.options.side, layout: slot.options.layout })
     specKey = key
-    runtime.renderer.setScene(spec.buffer)
+    runtime.renderer.setScene(spec.buffer, spec.porchLight)
     runtime.renderer.setFog(spec.fog[0], spec.fog[1])
     runtime.renderer.setDoorHinge(spec.door?.hinge ?? [0, 0, 0])
     if (spec.decals !== undefined) {

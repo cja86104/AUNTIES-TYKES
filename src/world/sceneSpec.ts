@@ -29,6 +29,8 @@ export const letteringFaces = (lettering: Lettering): LetterFrame[] => [letterin
 
 export interface SceneSpec {
   buffer: SceneBuffer
+  /** Fixed exterior sconce, lit from dusk to dawn. */
+  porchLight?: Vec3
   /** Where the camera rests. */
   camera: Camera
   /** The camera along a walk-through, 0 to 1 (the landing's variant B). */
