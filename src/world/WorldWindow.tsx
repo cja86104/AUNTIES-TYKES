@@ -5,7 +5,7 @@ import type { Layout, SceneId, Side } from './types.ts'
 import { useWorldMode } from './useWorldMode.ts'
 
 /**
- * A real link laid over a part of the scene, e.g. the front door → Parent
+ * A real link laid over a part of the scene, e.g. the front door â†’ Parent
  * login. It covers the box between two corner anchors and shows nothing but a
  * focus ring; the scene itself is what you click. A door hotspot swings the
  * front door open before going.
@@ -34,6 +34,7 @@ export interface WorldWindowProps {
   /** Landing variant B: how far along the walk to the door, 0 to 1. */
   progress?: number
   hotspots?: readonly WorldHotspot[]
+  onFailure?: () => void
   framing?: WorldFraming
   /** What shows when the world is off, failed, or still loading: today's UI. */
   children?: ReactNode
@@ -54,7 +55,7 @@ type HostModule = typeof import('./WorldHost.ts')
  * as today. With it on it renders a fixed-size box holding the children, and
  * the shared world canvas fades in over them once its first frame is drawn.
  */
-export default function WorldWindow({ side, scene, layout, fill = false, progress, hotspots, framing, children }: WorldWindowProps) {
+export default function WorldWindow({ side, scene, layout, fill = false, progress, hotspots, framing, onFailure, children }: WorldWindowProps) {
   const navigate = useNavigate()
   const on = useWorldMode(side)
   const [status, setStatus] = useState<HostStatus>('idle')
@@ -89,6 +90,10 @@ export default function WorldWindow({ side, scene, layout, fill = false, progres
       void host.current?.swingDoor(0, 1)
     }
   }, [on, side, scene, layout])
+
+  useEffect(() => {
+    if (on && status === 'failed') onFailure?.()
+  }, [on, status, onFailure])
 
   const frameX = framing?.x ?? 0
   const frameY = framing?.y ?? 0
@@ -137,7 +142,7 @@ export default function WorldWindow({ side, scene, layout, fill = false, progres
       const stats = host.current?.frameStats()
       if (stats === undefined) return
       setMeter(
-        `${stats.gap.frames} frames · median ${stats.gap.medianMs.toFixed(1)} ms · p95 ${stats.gap.p95Ms.toFixed(1)} ms · draw ${stats.work.medianMs.toFixed(2)} ms`,
+        `${stats.gap.frames} frames Â· median ${stats.gap.medianMs.toFixed(1)} ms Â· p95 ${stats.gap.p95Ms.toFixed(1)} ms Â· draw ${stats.work.medianMs.toFixed(2)} ms`,
       )
     }, 500)
     return () => clearInterval(id)

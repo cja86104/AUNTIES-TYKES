@@ -151,20 +151,37 @@ test('landing B: a "Walk up to the door" hint starts the walk and fades once it 
   await expect(hint).toHaveCount(0)
 })
 
-test('landing B: the builder credit and lawn sign link to allencodeco.com in a new tab (the pill not on phones)', async ({ page }, testInfo) => {
+test('landing B: only the linked lawn sign credits the builder', async ({ page }) => {
   await page.goto('/?world=1&variant=b')
   await waitForWorld(page)
-  const links = page.locator('a[href^="https://allencodeco.com/"]')
-  await expect(links).toHaveCount(2)
-  for (const link of await links.all()) {
-    await expect(link).toHaveAttribute('target', '_blank')
-    await expect(link).toHaveAttribute('rel', 'noopener')
-    await expect(link).toHaveAccessibleName(/Allen Code Co\./)
-  }
-  // The corner pill is the one with visible text; the lawn sign's link has none.
-  const pill = links.filter({ hasText: 'Allen Code Co.' })
-  if (testInfo.project.name === 'phone') await expect(pill).toBeHidden()
-  else await expect(pill).toBeVisible()
+  const link = page.locator('a[href^="https://allencodeco.com/"]')
+  await expect(link).toHaveCount(1)
+  await expect(page.locator('[data-world="yard"] a[target="_blank"]')).toHaveCount(1)
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAccessibleName(/Allen Code Co\./)
+  await expect(link).toHaveAttribute('rel', 'noopener')
+})
+
+test('landing B: terminal graphics failure restores the plain hero and keeps the visit preference', async ({ page }) => {
+  await page.goto('/?world=1&variant=b')
+  await waitForWorld(page)
+  const canvas = page.locator('[data-world="yard"] canvas')
+  const loseContext = () => canvas.evaluate((element) => {
+    if (!(element instanceof HTMLCanvasElement)) throw new Error('Expected the yard canvas')
+    const extension = element.getContext('webgl2')?.getExtension('WEBGL_lose_context')
+    if (!extension) throw new Error('Browser cannot exercise WebGL context loss')
+    extension.loseContext()
+  })
+  await loseContext()
+  await expect(page.locator('[data-world-status="loading"]')).toHaveCount(1)
+  await waitForWorld(page)
+  await loseContext()
+  const main = page.getByRole('main')
+  await expect(main.getByRole('link', { name: 'Parent login' })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'Get in touch' })).toBeVisible()
+  await expect(main.locator('[data-world], .sticky')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Walk up to the door' })).toHaveCount(0)
+  expect(await page.evaluate(() => sessionStorage.getItem('tykes:world'))).toBe('1')
 })
 
 test('landing, world off: no builder credit anywhere', async ({ page }) => {

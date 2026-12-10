@@ -14,6 +14,16 @@ import { plainToggleVisible, worldModeFrom } from './worldMode.ts'
 let memoryChoice: string | null = null
 const listeners = new Set<() => void>()
 
+// A terminal renderer failure lasts for this page load. Preserve the visitor's
+// saved choice so a fresh load can try the world again.
+let runtimeFailed = false
+
+export function reportWorldFailure(): void {
+  if (runtimeFailed) return
+  runtimeFailed = true
+  for (const listener of listeners) listener()
+}
+
 function readChoice(): { flag: string | null; stored: string | null } {
   const flag = new URLSearchParams(window.location.search).get('world')
   try {
@@ -26,6 +36,7 @@ function readChoice(): { flag: string | null; stored: string | null } {
 }
 
 export function worldWanted(side: Side): boolean {
+  if (runtimeFailed) return false
   const { flag, stored } = readChoice()
   // Only test the device when the world would otherwise show.
   return worldModeFrom({ hydrated: true, flag, stored, side, canRun: true }) && detectWorld().canRun
@@ -75,5 +86,5 @@ export function usePlainToggle(side: Side): boolean {
   const on = useWorldMode(side)
   const defaultOn = WORLD_DEFAULTS[side]
   // Only test the device when the answer could be yes.
-  return (on || defaultOn) && plainToggleVisible({ canRun: detectWorld().canRun, defaultOn, modeOn: on })
+  return !runtimeFailed && (on || defaultOn) && plainToggleVisible({ canRun: detectWorld().canRun, defaultOn, modeOn: on })
 }

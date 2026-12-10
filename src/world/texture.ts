@@ -80,7 +80,6 @@ function loadLetterFont(): Promise<void> {
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     link.href = LETTER_FONT_URL
-    link.dataset.world = 'lettering'
     link.onload = () => resolve()
     link.onerror = () => resolve()
     document.head.appendChild(link)

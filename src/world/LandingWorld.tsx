@@ -4,11 +4,12 @@
  * Both keep the approved text, buttons and photo (the photo is the poster
  * behind the canvas and the fallback if the world cannot run).
  */
-import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronsDown } from 'lucide-react'
+import { useRef } from 'react'
+import { ChevronsDown } from 'lucide-react'
 import { HeroPhoto, HeroText } from '../components/HomeHero'
 import { useStageProgress } from './useStageProgress.ts'
 import { BUILDER_CREDIT } from './lettering.ts'
+import { reportWorldFailure } from './useWorldMode.ts'
 import WorldWindow from './WorldWindow.tsx'
 
 /**
@@ -40,35 +41,12 @@ function ease(value: number, from: number, to: number): number {
  * (owner's call, 2026-12-09): "Auntie's Tykes" on the yard sign and the
  * welcome paragraph on the sign hanging on the door; HeroText inScene keeps
  * them in the page for screen readers only. A "Walk up to the door" pill at
- * the foot of the screen says the yard is a walk until the walk starts, and a
- * small credit in the corner (with the builder's lawn sign in the yard) names
- * the studio that built it. Only rendered when the world is on.
+ * the foot of the screen starts the walk. The linked lawn sign credits the studio.
  */
 export function LandingStage() {
   const stage = useRef<HTMLElement>(null)
   const progress = useStageProgress(stage)
   const hint = 1 - ease(progress, 0.004, 0.035)
-  // The builder's credit shows while the yard fills the screen, and leaves with it.
-  const [onStage, setOnStage] = useState(true)
-  useEffect(() => {
-    let frame = 0
-    const check = () => {
-      frame = 0
-      const box = stage.current?.getBoundingClientRect()
-      if (box !== undefined) setOnStage(box.bottom > window.innerHeight * 0.6 && box.top < window.innerHeight * 0.4)
-    }
-    const onScroll = () => {
-      if (frame === 0) frame = requestAnimationFrame(check)
-    }
-    check()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-    }
-  }, [])
   const walk = () => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     window.scrollBy({ top: Math.round(window.innerHeight * 0.9), behavior: still ? 'auto' : 'smooth' })
@@ -78,7 +56,7 @@ export function LandingStage() {
       {/* The pinned screen must stay the section's first child: useStageProgress measures the walk from it. */}
       <div className="sticky top-0 h-screen overflow-hidden">
         <HeroText inScene />
-        <WorldWindow side="landing" scene="yard" layout="full" fill progress={progress} hotspots={DOOR_HOTSPOT}>
+        <WorldWindow side="landing" scene="yard" layout="full" fill progress={progress} hotspots={DOOR_HOTSPOT} onFailure={reportWorldFailure}>
           <HeroPhoto />
         </WorldWindow>
       </div>
@@ -95,20 +73,6 @@ export function LandingStage() {
           <ChevronsDown size={18} aria-hidden="true" className="motion-safe:animate-bounce" />
         </button>
       )}
-      {onStage && (
-        // Wider screens only (owner's call, 2026-12-09): on a phone the lawn sign carries the credit alone.
-        <a
-          href={BUILDER_URL}
-          target="_blank"
-          rel="noopener"
-          aria-label={BUILDER_LABEL}
-          className="group fixed bottom-6 left-6 z-40 hidden items-center gap-1.5 rounded-full bg-console/85 px-3.5 py-2 text-xs text-white/80 shadow-raised backdrop-blur-sm transition-colors hover:bg-console hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rainbow-orange focus-visible:ring-offset-2 focus-visible:ring-offset-console sm:inline-flex"
-          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-        >
-          {BUILDER_CREDIT.line} <span className="font-bold text-rainbow-orange">{BUILDER_CREDIT.name}</span>
-          <ArrowUpRight size={14} aria-hidden="true" className="text-rainbow-orange transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-        </a>
-      )}
     </section>
   )
 }
@@ -116,7 +80,7 @@ export function LandingStage() {
 /** Variant A: the hero card's photo becomes a window onto the Yard. */
 export function LandingWindow() {
   return (
-    <WorldWindow side="landing" scene="yard" layout="window" fill hotspots={DOOR_HOTSPOT}>
+    <WorldWindow side="landing" scene="yard" layout="window" fill hotspots={DOOR_HOTSPOT} onFailure={reportWorldFailure}>
       <HeroPhoto />
     </WorldWindow>
   )
