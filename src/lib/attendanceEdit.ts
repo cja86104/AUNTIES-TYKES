@@ -8,7 +8,7 @@
  * AttendanceRecord is the summary. These functions keep the two agreeing:
  * `validateVisits` says whether an edited set of visits is allowed,
  * `summarizeDay` works out the day record from them, and `diffDay` works out
- * what changed, which is what parents are shown as a correction. The database
+ * what changed, which is kept as the owner's private correction record. The database
  * function `correct_attendance_day` (migration 0028) enforces the shape rules
  * again; the "touched", "future time" and "open on a past day" rules live only
  * here.

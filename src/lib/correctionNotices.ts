@@ -1,16 +1,16 @@
 /**
- * Attendance corrections as the people reading them see them. Pure and
- * import-free (type imports are erased), like src/lib/visits.ts, so Node's
- * test runner can load it.
+ * Attendance corrections as the owner reads them. Pure and import-free (type
+ * imports are erased), like src/lib/visits.ts, so Node's test runner can load it.
  *
- * A correction is one change the owner made to a day's times. Parents are told
- * about every one that concerns their own child; the owner sees the same
- * sentences while she edits and in the day's history.
+ * A correction is one change the owner made to a day's times. Corrections are
+ * her private record (owner request, 2026-12-17): families only ever see the
+ * corrected times, never that they were changed. She sees these sentences while
+ * she edits, in the day's history, and on Ro's confirm card.
  */
 import type { AttendanceStatus, AttendanceCorrection } from '../types'
 import type { CorrectionDraft } from './attendanceEdit'
 
-/** A person only ever sees their own children's corrections, newest first. */
+/** The corrections for the given children (and day, if given), newest first. */
 export function correctionsFor(
   corrections: readonly AttendanceCorrection[],
   childIds: ReadonlySet<string>,
@@ -19,14 +19,6 @@ export function correctionsFor(
   return corrections
     .filter((c) => childIds.has(c.childId) && (date === undefined || c.date === date))
     .sort((a, b) => (a.correctedAt < b.correctedAt ? 1 : a.correctedAt > b.correctedAt ? -1 : 0))
-}
-
-/** Corrected since the section was last opened. Never opened means all of them. */
-export function newAttendanceCorrections(
-  corrections: readonly AttendanceCorrection[],
-  seenAt: string | undefined,
-): AttendanceCorrection[] {
-  return corrections.filter((c) => seenAt === undefined || c.correctedAt > seenAt)
 }
 
 /** "8:00 AM – 3:00 PM", or "8:00 AM – no check-out" while the visit has no end. */

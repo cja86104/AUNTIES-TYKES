@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import {
   correctionsFor,
   describeCorrectionEnglish,
-  newAttendanceCorrections,
   visitRangeText,
 } from '../src/lib/correctionNotices.ts'
 import type { AttendanceCorrection } from '../src/types.ts'
@@ -42,19 +41,6 @@ void describe('correctionsFor', () => {
   })
   void it('returns nothing for a family with no children in the list', () => {
     assert.deepEqual(correctionsFor(all, new Set<string>()), [])
-  })
-})
-
-void describe('newAttendanceCorrections', () => {
-  const all = [c('a', 'k', 'd', '2026-11-11T10:00:00Z'), c('b', 'k', 'd', '2026-11-13T10:00:00Z')]
-  void it('is everything when the section was never opened', () => {
-    assert.equal(newAttendanceCorrections(all, undefined).length, 2)
-  })
-  void it('is only what came after the last look', () => {
-    assert.deepEqual(newAttendanceCorrections(all, '2026-11-12T00:00:00Z').map((x) => x.id), ['b'])
-  })
-  void it('is nothing once everything has been seen', () => {
-    assert.equal(newAttendanceCorrections(all, '2026-11-14T00:00:00Z').length, 0)
   })
 })
 

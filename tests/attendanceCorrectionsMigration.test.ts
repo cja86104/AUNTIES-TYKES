@@ -51,4 +51,11 @@ void describe('attendance corrections migration', () => {
   void it('joins the realtime publication', () => {
     assert.match(migrationSql(), /alter publication supabase_realtime add table/)
   })
+
+  void it('0031 takes the family read policy away and leaves admin_all alone', () => {
+    const sql = readFileSync(new URL('0031_private_corrections.sql', DIR), 'utf8')
+    assert.match(sql, /drop policy if exists own_attendance_corrections on public\.attendance_corrections;/)
+    assert.doesNotMatch(sql, /create policy/)
+    assert.doesNotMatch(sql, /admin_all/)
+  })
 })

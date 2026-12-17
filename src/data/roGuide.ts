@@ -15,7 +15,7 @@
  */
 
 /** When the guide last changed. ISO timestamp, in the past. */
-export const RO_GUIDE_UPDATED_AT = '2026-11-22T00:56:36.000Z'
+export const RO_GUIDE_UPDATED_AT = '2026-12-17T16:35:24.000Z'
 
 export interface GuideTopic {
   /** Anchor id, and the key the page uses to pick an icon. */
@@ -160,7 +160,7 @@ export const TOPICS: GuideTopic[] = [
     notes: [
       'A child can come and go more than once a day. Checking them in again after they left starts a new visit and keeps the first one.',
       'Marking absent is only for a child with no check-in that day. To change a recorded time, tell Ro the time it should have been and she will show you the correction to approve.',
-      'Ro corrects times only to what you say — she will ask rather than guess. Every correction is shown to that child\'s family with before and after, and your reason if you give one.',
+      'Ro corrects times only to what you say — she will ask rather than guess. Corrections are private: families only see the corrected times, never that they were changed. A reason you give is kept for your own records.',
       'A child who was never checked in cannot be checked out. Ro will tell you instead of making up an arrival time.',
     ],
   },

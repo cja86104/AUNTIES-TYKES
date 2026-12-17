@@ -304,8 +304,9 @@ const attendanceCorrect: ToolSpec = {
     'Resolve the child with roster_list or family_get first, and read the day with ' +
     'attendance_history. Identify an existing visit by its check-in time as it is now ' +
     '(checkInWas, "HH:mm" 24-hour) — optional when the day has just one visit. Every ' +
-    "correction is shown to that child's family, with before and after and her reason, " +
-    'so ask for a reason when she gives one and pass it in `reason`. This does not take ' +
+    'correction is private to the owner: families only see the corrected times, never ' +
+    'that they were changed. When she gives a reason, pass it in `reason`; it is kept ' +
+    'for her own records. This does not take ' +
     'effect on its own: it shows her exactly what would change and waits for her tap. ' +
     'To simply check a child in or out right now, use attendance_set instead.',
   parameters: schema(
@@ -331,7 +332,7 @@ const attendanceCorrect: ToolSpec = {
         enum: WHEN_NONE,
         description: 'Required when no visits will remain: absent = they did not come, expected = leave the day with no record',
       },
-      reason: { type: 'string', description: "The owner's reason, shown to the family word for word. Optional" },
+      reason: { type: 'string', description: "The owner's reason, kept privately for her own records. Optional" },
     },
     ['childId', 'date', 'changes'],
   ),
@@ -438,9 +439,9 @@ const attendanceCorrect: ToolSpec = {
       { label: 'Day', value: date === ctx.today ? `Today, ${prettyDate(date)}` : prettyDate(date) },
       { label: 'Now on file', value: visitWords(before) },
       { label: 'Becomes', value: after.length === 0 ? (whenNone === 'absent' ? 'Absent, no visits' : 'No record') : visitWords(after) },
-      { label: 'Their family is told', value: drafts.map((draft) => describeCorrectionEnglish(draft, (time) => time)).join('; ') },
+      { label: 'What changes', value: drafts.map((draft) => describeCorrectionEnglish(draft, (time) => time)).join('; ') },
     ]
-    if (reason.length > 0) detail.push({ label: 'Reason they will read', value: reason })
+    if (reason.length > 0) detail.push({ label: 'Private note', value: reason })
 
     const preview: ActionPreview = {
       id: logged.value,

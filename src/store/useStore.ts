@@ -97,7 +97,7 @@ interface DataSlice {
    * from these: first arrival, latest departure, status.
    */
   attendanceVisits: AttendanceVisit[]
-  /** The owner's corrections to attendance times. A parent only ever receives their own children's. */
+  /** The owner's private corrections to attendance times. Families never receive these (RLS, migration 0031). */
   attendanceCorrections: AttendanceCorrection[]
   dailyLogs: DailyLog[]
   invoices: Invoice[]
@@ -184,7 +184,7 @@ export interface StoreState extends DataSlice {
    * Owner only: corrects one day's times — edit, add or remove visits, or
    * switch a day with none between absent and no record. Returns false (with a
    * toast, nothing changed) when the edit is not allowed or changes nothing.
-   * Every change is kept as a correction the family can see.
+   * Every change is kept as the owner's private correction record; families never see it.
    */
   correctAttendanceDay: (input: CorrectAttendanceInput) => boolean
 

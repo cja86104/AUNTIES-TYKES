@@ -140,7 +140,7 @@ export type AttendanceVisitRow = {
   created_at: string
 }
 
-/** Migration 0028. One correction the owner made to a day's times; parents read their own children's. */
+/** Migration 0028. One correction the owner made to a day's times; admin-only since 0031 (families never read them). */
 export type AttendanceCorrectionRow = {
   id: string
   child_id: string

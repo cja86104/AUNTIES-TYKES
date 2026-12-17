@@ -265,7 +265,7 @@ export default function AdminAttendance() {
           <p>
             You are viewing <strong className="font-semibold">{fmtDate(date, 'EEEE, MMMM d')}</strong>. Check-in and
             check-out only apply to today — switch back to {fmtDate(today, 'MMM d')} for those. To fix a time on this
-            day, use <strong className="font-semibold">Edit times</strong>; the family is shown every correction.
+            day, use <strong className="font-semibold">Edit times</strong>. Families only see the corrected times, never that they were changed.
           </p>
         </div>
       )}

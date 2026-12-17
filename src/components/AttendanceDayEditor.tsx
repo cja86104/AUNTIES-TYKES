@@ -28,9 +28,10 @@ const hm = (time: string): string => time.slice(0, 5)
 
 /**
  * The owner's editor for one child's one day: change either time, add or remove
- * a visit, or clear a day to absent / no record. Every change is shown to that
- * child's family as a correction, so the preview says exactly what they will be
- * told. Mount it per target (`key`) so it starts from the day on file.
+ * a visit, or clear a day to absent / no record. Every change is kept as her
+ * private correction record (families only see the corrected times, never that
+ * they were changed), and the preview says exactly what will change. Mount it
+ * per target (`key`) so it starts from the day on file.
  */
 export default function AttendanceDayEditor({ target, onClose }: { target: AttendanceDayTarget; onClose: () => void }) {
   const { childId, date, focusVisitId } = target
@@ -109,7 +110,7 @@ export default function AttendanceDayEditor({ target, onClose }: { target: Atten
     if (saved) {
       pushToast({
         title: 'Times corrected',
-        description: changes.length > 0 ? `${child?.name ?? 'The child'}'s family will see the correction.` : 'The note was saved.',
+        description: changes.length > 0 ? `${child?.name ?? 'The child'}'s times are updated.` : 'The note was saved.',
       })
       onClose()
     }
@@ -230,14 +231,14 @@ export default function AttendanceDayEditor({ target, onClose }: { target: Atten
         </Field>
 
         <Field
-          label="Why is it being corrected?"
-          hint="Optional. The family sees this exactly as you write it, next to the correction."
+          label="Private note"
+          hint="Optional. Only you see this — families are never shown corrections."
         >
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
         </Field>
 
         <section aria-live="polite" className="rounded-2xl bg-[#3F8570]/5 p-4">
-          <h4 className="font-display text-sm font-bold text-[#1F4A3D]">What the family will be told</h4>
+          <h4 className="font-display text-sm font-bold text-[#1F4A3D]">What changed</h4>
           {changes.length > 0 ? (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
               {changes.map((change, index) => (
@@ -247,7 +248,7 @@ export default function AttendanceDayEditor({ target, onClose }: { target: Atten
           ) : (
             <p className="mt-2 text-sm text-slate-600">
               {noteChanged && problems.length === 0
-                ? 'Only the note changes, so the family is not notified.'
+                ? 'Only the note changes.'
                 : 'Nothing yet — change a time above.'}
             </p>
           )}

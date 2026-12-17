@@ -20,8 +20,6 @@ import { PortalSchedule } from '../../components/ScheduleSummary'
 import { formatDayBlocks, formatWeeklySchedule } from '../../lib/schedule'
 import { useSectionSeen } from '../../lib/unread'
 import { visitsOn } from '../../lib/visits'
-import { correctionsFor } from '../../lib/correctionNotices'
-import AttendanceCorrectionNotes from '../../components/AttendanceCorrectionNotes'
 
 export default function ParentChildDetail() {
   const { t, i18n } = useTranslation()
@@ -33,9 +31,6 @@ export default function ParentChildDetail() {
   const schedulePlans = useStore((s) => s.schedulePlans)
   // Opening a child's page clears the "schedule changes" badge, like the calendar.
   const seen = useSectionSeen('schedule_changes')
-  const attendanceCorrections = useStore((s) => s.attendanceCorrections)
-  // Corrections to a day's times are cleared by looking at the child's recent days.
-  const correctionsSeen = useSectionSeen('attendance_corrections')
   const dailyLogs = useStore((s) => s.dailyLogs)
   const settings = useStore((s) => s.settings)
 
@@ -240,10 +235,6 @@ export default function ParentChildDetail() {
                     </span>
                     <Badge tone={statusTone(a.status)}>{t(`status.${a.status}`)}</Badge>
                     </div>
-                    <AttendanceCorrectionNotes
-                      corrections={correctionsFor(attendanceCorrections, new Set([child.id]), a.date)}
-                      isNew={correctionsSeen.isNew}
-                    />
                   </li>
                 ))}
               </ul>

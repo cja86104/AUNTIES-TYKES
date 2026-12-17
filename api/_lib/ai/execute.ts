@@ -678,7 +678,7 @@ const sameVisits = (a: readonly VisitDraft[], b: readonly VisitDraft[]): boolean
 /**
  * Corrects one day's times, the same way the console's "Edit times" does: one
  * atomic `correct_attendance_day` call (migration 0028) that writes the visits,
- * the day summary and the correction rows the family sees.
+ * the day summary and the owner's private correction rows (families never see them).
  *
  * The day is re-read here and must still match what Ro looked at when she made
  * the proposal; if the tablet or another window changed it in between, nothing

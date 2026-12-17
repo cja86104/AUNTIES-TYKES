@@ -191,9 +191,13 @@ schema/domain mismatch at build time rather than at runtime against live data.
   guard), shared by the console editor (`AttendanceDayEditor`, the pure rules in
   `src/lib/attendanceEdit.ts`) and Ro's `attendance_correct`. It writes an
   `attendance_corrections` row per change (before and after, the owner's
-  reason, who and when). Parents read their own children's corrections with a
-  "Corrected" pill, a nav badge and the before → after sentence
-  (`src/lib/correctionNotices.ts`). Never change a recorded time any other way.
+  reason, who and when). **Corrections are the owner's private record**
+  (owner request, 2026-12-17): families only ever see the corrected times, never
+  that a time was changed — no pill, no badge, no sentence, no reason. Migration
+  0031 drops the parent read policy, so the rows never reach a family's browser;
+  only the day editor's history and Ro's confirm card show them
+  (`src/lib/correctionNotices.ts`). `tests/privateCorrections.test.ts` guards
+  this. Never change a recorded time any other way.
 - Eastern time only: `DAYCARE_TIME_ZONE` in `src/lib/helpers.ts`, and
   `todayInZone()` on the server.
 - Invoice prefill bills each enrolled child at the family's own weekly rate

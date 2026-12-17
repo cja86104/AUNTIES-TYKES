@@ -13,7 +13,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import type { SectionName } from './database.types'
-import { correctionsFor, newAttendanceCorrections } from './correctionNotices'
 import { documentNewAt, documentsForFamily } from './documentAudience'
 import { todayISO } from './helpers'
 import { RO_GUIDE_UPDATED_AT } from '../data/roGuide'
@@ -229,7 +228,6 @@ export function useUnreadCounts(): UnreadCounts {
   const leads = useStore((s) => s.leads)
   const scheduleChanges = useStore((s) => s.scheduleChanges)
   const schedulePlans = useStore((s) => s.schedulePlans)
-  const attendanceCorrections = useStore((s) => s.attendanceCorrections)
 
   if (!user) {
     return { documents: 0, messages: 0, enrollments: 0, dailyReports: 0, inquiries: 0, calendar: 0, attendance: 0, roGuide: 0 }
@@ -279,11 +277,8 @@ export function useUnreadCounts(): UnreadCounts {
         sectionViews.schedule_changes,
         todayISO(),
       ).length,
-    attendance: new Set(
-      newAttendanceCorrections(correctionsFor(attendanceCorrections, kidIds), sectionViews.attendance_corrections).map(
-        (c) => `${c.childId}|${c.date}`,
-      ),
-    ).size,
+    // Corrections are the owner's private record: families are never told.
+    attendance: 0,
     roGuide: 0,
   }
 }
