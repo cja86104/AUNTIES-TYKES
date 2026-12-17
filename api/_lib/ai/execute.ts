@@ -753,7 +753,7 @@ const attendanceCorrectExecutor: Executor = {
     const label = proposal.childLabel.length > 0 ? proposal.childLabel : 'Their'
     return {
       ok: true,
-      summary: `${label}'s times for ${prettyDate(date)} were corrected. Their family can see the change.`,
+      summary: `${label}'s times for ${prettyDate(date)} were corrected. Families only see the new times, never that they were changed.`,
       targets: corrections.map((correction) => correction.id),
     }
   },

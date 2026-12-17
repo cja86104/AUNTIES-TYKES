@@ -11,6 +11,27 @@
 -- attendance_visits are unchanged). The owner's own policy from 0028 is left
 -- as it is: she keeps the full before / after, reason, who and when, and
 -- correct_attendance_day (0028) keeps writing them for the console and Ro.
+-- (Its body still carries the 0028 comment "What the family will be shown";
+-- that comment is stale and is not recreated here just to reword it.)
+--
+-- The table also leaves the realtime publication. Realtime does not run RLS on
+-- DELETE events, so a family's tab could otherwise hear that a correction row
+-- went away (only its id). The owner's other tabs still refresh after a
+-- correction: correct_attendance_day writes attendance and attendance_visits,
+-- which stay in the publication.
 -- ============================================================================
 
 drop policy if exists own_attendance_corrections on public.attendance_corrections;
+
+do $$
+begin
+  if exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'attendance_corrections'
+  ) then
+    alter publication supabase_realtime drop table public.attendance_corrections;
+  end if;
+end $$;

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays, format } from 'date-fns'
-import { CalendarDays, Plus, Pencil, Trash2, Lock, Users } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Lock, Users } from 'lucide-react'
 import PageTransition from '../../components/PageTransition'
 import {
   Badge,
@@ -19,6 +19,7 @@ import {
 import type { Tone } from '../../components/ui'
 import { useStore } from '../../store/useStore'
 import { buildCalendar } from '../../lib/calendar'
+import { entriesOnDay, monthWeeks, shiftMonth } from '../../lib/calendarMonth'
 import { formatDayBlocks, formatWeeklySchedule, isEnrolled } from '../../lib/schedule'
 import type { CalendarEntry, CalendarEntryKind } from '../../lib/calendar'
 import { fmtDate, fmtTime, todayISO } from '../../lib/helpers'
@@ -35,6 +36,29 @@ const KIND_META: Record<CalendarEntryKind, { label: string; tone: Tone }> = {
   birthday: { label: 'Birthday', tone: 'green' },
   payment_due: { label: 'Payment due', tone: 'amber' },
 }
+
+/** Dot color on the month grid, matching each kind's badge tone. */
+const DOT: Record<Tone, string> = {
+  neutral: 'bg-slate-400',
+  blue: 'bg-brand',
+  green: 'bg-emerald-500',
+  amber: 'bg-sunny',
+  rose: 'bg-rose-500',
+  violet: 'bg-violet-500',
+}
+
+const WEEKDAYS: { short: string; name: string }[] = [
+  { short: 'S', name: 'Sunday' },
+  { short: 'M', name: 'Monday' },
+  { short: 'T', name: 'Tuesday' },
+  { short: 'W', name: 'Wednesday' },
+  { short: 'T', name: 'Thursday' },
+  { short: 'F', name: 'Friday' },
+  { short: 'S', name: 'Saturday' },
+]
+
+/** Dots shown in one day cell before the rest are counted as "+n". */
+const MAX_DOTS = 3
 
 /** Only these can be authored; birthdays and due dates are derived. */
 const AUTHORABLE: { value: CalendarEventKind; label: string }[] = [
@@ -88,13 +112,19 @@ export default function AdminCalendar() {
   const [confirmDelete, setConfirmDelete] = useState<CalendarEntry | null>(null)
 
   const today = todayISO()
-  const range = useMemo(
-    () =>
-      tab === 'upcoming'
-        ? { from: today, to: format(addDays(new Date(), 365), 'yyyy-MM-dd') }
-        : { from: format(addDays(new Date(), -120), 'yyyy-MM-dd'), to: today },
-    [tab, today],
-  )
+  const [month, setMonth] = useState(() => today.slice(0, 7))
+  const [selectedDay, setSelectedDay] = useState(today)
+
+  const weeks = useMemo(() => monthWeeks(month), [month])
+  const range = useMemo(() => {
+    if (tab === 'month') {
+      const days = weeks.flat().filter((day): day is string => day !== null)
+      return { from: days[0] ?? `${month}-01`, to: days[days.length - 1] ?? `${month}-01` }
+    }
+    return tab === 'upcoming'
+      ? { from: today, to: format(addDays(new Date(), 365), 'yyyy-MM-dd') }
+      : { from: format(addDays(new Date(), -120), 'yyyy-MM-dd'), to: today }
+  }, [tab, today, month, weeks])
 
   const entries = useMemo(
     () =>
@@ -125,15 +155,123 @@ export default function AdminCalendar() {
   const childName = (id: string | undefined): string =>
     children.find((c) => c.id === id)?.name ?? 'this child'
 
+  /**
+   * One entry's card. `shownDay` is the day the card sits under: the month
+   * view passes the selected day, so a closure that began earlier shows that
+   * day in its date block and its full span below the title.
+   */
+  const renderEntry = (entry: CalendarEntry, shownDay: string = entry.date) => {
+    const meta = KIND_META[entry.kind]
+    const source = calendarEvents.find((e) => e.id === entry.id)
+    return (
+      <Card key={entry.id} className="flex items-start gap-4 p-4">
+        <div className="w-14 shrink-0 text-center">
+          <div className="font-display text-xl font-black leading-none text-slate-900">
+            {fmtDate(shownDay, 'd')}
+          </div>
+          <div className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            {fmtDate(shownDay, 'EEE')}
+          </div>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={meta.tone}>{meta.label}</Badge>
+            {entry.derived && entry.kind !== 'schedule_change' && entry.kind !== 'schedule_plan' && (
+              <Badge tone="neutral">Automatic</Badge>
+            )}
+            {(entry.kind === 'schedule_change' || entry.kind === 'schedule_plan') && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                <Users size={12} /> Family can see this
+              </span>
+            )}
+            {!entry.derived &&
+              (entry.visibleToParents ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                  <Users size={12} /> Families can see this
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                  <Lock size={12} /> Only you
+                </span>
+              ))}
+          </div>
+          <p className="mt-1.5 font-semibold text-slate-900">{entry.title}</p>
+          {entry.endsOn && (
+            <p className="text-xs text-slate-500">
+              {shownDay === entry.date
+                ? `through ${fmtDate(entry.endsOn)}`
+                : `${fmtDate(entry.date, 'MMM d')} through ${fmtDate(entry.endsOn)}`}
+            </p>
+          )}
+          {entry.closesAt && (
+            <p className="text-xs text-slate-500">Care ends at {fmtTime(entry.closesAt)}</p>
+          )}
+          {entry.kind === 'schedule_exception' && (
+            <p className="text-xs text-slate-500">{childName(entry.childId)}</p>
+          )}
+          {entry.kind === 'schedule_plan' && (
+            <p className="text-xs text-slate-500">
+              From this day: {entry.weekly ? formatWeeklySchedule(entry.weekly, 'en-US') : ''} ·{' '}
+              <Link to={`/admin/children/${entry.childId ?? ''}`} className="font-semibold text-brand hover:underline">
+                Change on {childName(entry.childId).split(' ')[0]}&apos;s page
+              </Link>
+            </p>
+          )}
+          {entry.kind === 'schedule_change' && (
+            <p className="text-xs text-slate-500">
+              {entry.blocks && entry.blocks.length > 0 ? formatDayBlocks(entry.blocks, 'en-US') : 'Not coming'} ·{' '}
+              <Link to={`/admin/children/${entry.childId ?? ''}`} className="font-semibold text-brand hover:underline">
+                Change on {childName(entry.childId).split(' ')[0]}&apos;s page
+              </Link>
+            </p>
+          )}
+          {entry.note && <p className="mt-1 text-sm text-slate-600">{entry.note}</p>}
+        </div>
+
+        {source && (
+          <div className="flex shrink-0 gap-1">
+            <button
+              type="button"
+              onClick={() => openEdit(source)}
+              aria-label={`Edit ${entry.title}`}
+              className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center sm:min-h-0 sm:min-w-0 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-[#3F8570]"
+            >
+              <Pencil size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(entry)}
+              aria-label={`Remove ${entry.title}`}
+              className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center sm:min-h-0 sm:min-w-0 rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        )}
+      </Card>
+    )
+  }
+
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
 
-  const openAdd = () => {
+  const openAddOn = (startsOn: string) => {
     setEditing(null)
-    setDraft(emptyDraft())
+    setDraft({ ...emptyDraft(), startsOn })
     setErrors({})
     setOpen(true)
   }
+
+  const openAdd = () => openAddOn(todayISO())
+
+  /** Moving to another month selects today if it is in that month, else the 1st. */
+  const goToMonth = (next: string) => {
+    setMonth(next)
+    setSelectedDay(today.startsWith(next) ? today : `${next}-01`)
+  }
+
+  const selectedEntries = entriesOnDay(entries, selectedDay)
 
   const openEdit = (event: CalendarEvent) => {
     setEditing(event.id)
@@ -206,12 +344,122 @@ export default function AdminCalendar() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'upcoming', label: 'Upcoming', count: entries.length },
+          { value: 'upcoming', label: 'Upcoming', count: tab === 'upcoming' ? entries.length : undefined },
           { value: 'past', label: 'Past' },
+          { value: 'month', label: 'Month' },
         ]}
       />
 
-      {byMonth.length === 0 ? (
+      {tab === 'month' ? (
+        <div>
+          <div className="mb-3 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => goToMonth(shiftMonth(month, -1))}
+              aria-label="Previous month"
+              className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+            >
+              <ChevronLeft size={20} />
+            </button>
+            <h2 aria-live="polite" className="flex-1 text-center font-display text-lg font-bold text-slate-900">
+              {fmtDate(`${month}-01`, 'MMMM yyyy')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => goToMonth(shiftMonth(month, 1))}
+              aria-label="Next month"
+              className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+            >
+              <ChevronRight size={20} />
+            </button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setMonth(today.slice(0, 7))
+                setSelectedDay(today)
+              }}
+            >
+              Today
+            </Button>
+          </div>
+
+          <Card className="p-0 sm:p-3">
+            <div className="grid grid-cols-7 pb-1 sm:gap-1">
+              {WEEKDAYS.map((weekday) => (
+                <abbr
+                  key={weekday.name}
+                  title={weekday.name}
+                  className="py-1 text-center text-[11px] font-bold uppercase tracking-wider text-slate-400 no-underline"
+                >
+                  {weekday.short}
+                </abbr>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 sm:gap-1">
+              {weeks.flat().map((day, index) => {
+                if (day === null) return <div key={`blank-${String(index)}`} aria-hidden="true" />
+                const onDay = entriesOnDay(entries, day)
+                const closed = onDay.some((entry) => entry.kind === 'closure')
+                const selected = day === selectedDay
+                const isToday = day === today
+                const label = [
+                  fmtDate(day, 'EEEE, MMMM d'),
+                  closed ? 'closed' : '',
+                  onDay.length === 1 ? '1 entry' : onDay.length > 1 ? `${String(onDay.length)} entries` : '',
+                ]
+                  .filter(Boolean)
+                  .join(', ')
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => setSelectedDay(day)}
+                    aria-pressed={selected}
+                    aria-current={isToday ? 'date' : undefined}
+                    aria-label={label}
+                    className={`flex min-h-[3.25rem] flex-col items-center gap-1 rounded-xl py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                      selected
+                        ? 'bg-[#3F8570] text-white'
+                        : closed
+                          ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                          : 'text-slate-700 hover:bg-slate-100'
+                    } ${isToday && !selected ? 'ring-2 ring-inset ring-[#3F8570]/60' : ''}`}
+                  >
+                    <span>{fmtDate(day, 'd')}</span>
+                    <span aria-hidden="true" className="flex h-2 items-center gap-0.5">
+                      {onDay.slice(0, MAX_DOTS).map((entry) => (
+                        <span
+                          key={entry.id}
+                          className={`h-1.5 w-1.5 rounded-full ${selected ? 'bg-white' : DOT[KIND_META[entry.kind].tone]}`}
+                        />
+                      ))}
+                      {onDay.length > MAX_DOTS && (
+                        <span className="text-[10px] leading-none">+{onDay.length - MAX_DOTS}</span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </Card>
+
+          <section className="mt-6">
+            <h3 aria-live="polite" className="mb-3 font-display text-sm font-bold uppercase tracking-wider text-slate-500">
+              {fmtDate(selectedDay, 'EEEE, MMMM d')}
+            </h3>
+            {selectedEntries.length > 0 ? (
+              <div className="space-y-2.5">{selectedEntries.map((entry) => renderEntry(entry, selectedDay))}</div>
+            ) : (
+              <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <p className="text-sm text-slate-500">Nothing on this day.</p>
+                <Button variant="outline" onClick={() => openAddOn(selectedDay)}>
+                  <Plus size={16} /> Add to calendar
+                </Button>
+              </Card>
+            )}
+          </section>
+        </div>
+      ) : byMonth.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
           title={tab === 'upcoming' ? 'Nothing on the calendar yet' : 'Nothing in the last few months'}
@@ -236,94 +484,7 @@ export default function AdminCalendar() {
                 {fmtDate(`${month}-01`, 'MMMM yyyy')}
               </h2>
               <div className="space-y-2.5">
-                {list.map((entry) => {
-                  const meta = KIND_META[entry.kind]
-                  const source = calendarEvents.find((e) => e.id === entry.id)
-                  return (
-                    <Card key={entry.id} className="flex items-start gap-4 p-4">
-                      <div className="w-14 shrink-0 text-center">
-                        <div className="font-display text-xl font-black leading-none text-slate-900">
-                          {fmtDate(entry.date, 'd')}
-                        </div>
-                        <div className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          {fmtDate(entry.date, 'EEE')}
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone={meta.tone}>{meta.label}</Badge>
-                          {entry.derived && entry.kind !== 'schedule_change' && entry.kind !== 'schedule_plan' && (
-                            <Badge tone="neutral">Automatic</Badge>
-                          )}
-                          {(entry.kind === 'schedule_change' || entry.kind === 'schedule_plan') && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                              <Users size={12} /> Family can see this
-                            </span>
-                          )}
-                          {!entry.derived &&
-                            (entry.visibleToParents ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                                <Users size={12} /> Families can see this
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                                <Lock size={12} /> Only you
-                              </span>
-                            ))}
-                        </div>
-                        <p className="mt-1.5 font-semibold text-slate-900">{entry.title}</p>
-                        {entry.endsOn && (
-                          <p className="text-xs text-slate-500">through {fmtDate(entry.endsOn)}</p>
-                        )}
-                        {entry.closesAt && (
-                          <p className="text-xs text-slate-500">Care ends at {fmtTime(entry.closesAt)}</p>
-                        )}
-                        {entry.kind === 'schedule_exception' && (
-                          <p className="text-xs text-slate-500">{childName(entry.childId)}</p>
-                        )}
-                        {entry.kind === 'schedule_plan' && (
-                          <p className="text-xs text-slate-500">
-                            From this day: {entry.weekly ? formatWeeklySchedule(entry.weekly, 'en-US') : ''} ·{' '}
-                            <Link to={`/admin/children/${entry.childId ?? ''}`} className="font-semibold text-brand hover:underline">
-                              Change on {childName(entry.childId).split(' ')[0]}&apos;s page
-                            </Link>
-                          </p>
-                        )}
-                        {entry.kind === 'schedule_change' && (
-                          <p className="text-xs text-slate-500">
-                            {entry.blocks && entry.blocks.length > 0 ? formatDayBlocks(entry.blocks, 'en-US') : 'Not coming'} ·{' '}
-                            <Link to={`/admin/children/${entry.childId ?? ''}`} className="font-semibold text-brand hover:underline">
-                              Change on {childName(entry.childId).split(' ')[0]}&apos;s page
-                            </Link>
-                          </p>
-                        )}
-                        {entry.note && <p className="mt-1 text-sm text-slate-600">{entry.note}</p>}
-                      </div>
-
-                      {source && (
-                        <div className="flex shrink-0 gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(source)}
-                            aria-label={`Edit ${entry.title}`}
-                            className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center sm:min-h-0 sm:min-w-0 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-[#3F8570]"
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDelete(entry)}
-                            aria-label={`Remove ${entry.title}`}
-                            className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center sm:min-h-0 sm:min-w-0 rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      )}
-                    </Card>
-                  )
-                })}
+                {list.map((entry) => renderEntry(entry))}
               </div>
             </section>
           ))}

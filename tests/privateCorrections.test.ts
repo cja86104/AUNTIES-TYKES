@@ -36,8 +36,8 @@ void describe('attendance corrections are private to the owner', () => {
   })
 
   void it('neither the owner editor nor Ro says the family is told', () => {
-    for (const file of ['src/components/AttendanceDayEditor.tsx', 'src/pages/admin/AdminAttendance.tsx', 'api/_lib/ai/tools/records.ts', 'src/data/roGuide.ts']) {
-      assert.doesNotMatch(read(file), /family will be told|family will see the correction|family is told|shown to that child's family|family is not notified|reason they will read|family is shown every correction|shown to the family/i, file)
+    for (const file of ['src/components/AttendanceDayEditor.tsx', 'src/pages/admin/AdminAttendance.tsx', 'api/_lib/ai/tools/records.ts', 'api/_lib/ai/execute.ts', 'src/data/roGuide.ts', 'src/store/useStore.ts', 'src/lib/attendanceEdit.ts', 'src/lib/unread.ts']) {
+      assert.doesNotMatch(read(file), /family will be told|family will see the correction|family is told|shown to that child's family|family is not notified|reason they will read|family is shown every correction|shown to the family|family can see the change|parents are told|parent only: days on which/i, file)
     }
   })
 })

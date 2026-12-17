@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { Button, Field, Input, Modal, Textarea } from './ui'
 import { useStore } from '../store/useStore'
 import { fmtDate, fmtTime, nowTime, todayISO, uid } from '../lib/helpers'
-import { diffDay, problemMessage, summarizeDay, validateVisits, type Problem, type VisitDraft } from '../lib/attendanceEdit'
+import { canSaveDay, diffDay, problemMessage, summarizeDay, type Problem, type VisitDraft, validateVisits } from '../lib/attendanceEdit'
 import { correctionsFor, describeCorrectionEnglish } from '../lib/correctionNotices'
 import { visitsOn } from '../lib/visits'
 
@@ -100,7 +100,14 @@ export default function AttendanceDayEditor({ target, onClose }: { target: Atten
     [problems, onFile, originalStatus, drafts, summary.status],
   )
   const noteChanged = note !== originalNote
-  const canSave = problems.length === 0 && !needsChoice && (changes.length > 0 || noteChanged)
+  const canSave = canSaveDay({
+    problemCount: problems.length,
+    needsChoice,
+    changeCount: changes.length,
+    noteChanged,
+    reason,
+  })
+  const strandedNote = changes.length === 0 && reason.trim().length > 0
 
   const history = correctionsFor(attendanceCorrections, new Set([childId]), date)
 
@@ -232,7 +239,11 @@ export default function AttendanceDayEditor({ target, onClose }: { target: Atten
 
         <Field
           label="Private note"
-          hint="Optional. Only you see this — families are never shown corrections."
+          hint={
+            strandedNote
+              ? 'A private note is saved with a time change. Change a time above, or clear this note to save.'
+              : 'Optional. Saved with a time change. Only you see this — families are never shown corrections.'
+          }
         >
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
         </Field>

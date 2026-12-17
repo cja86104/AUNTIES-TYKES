@@ -144,7 +144,7 @@ export interface CorrectAttendanceInput {
   whenNone: 'absent' | 'expected'
   /** The day's note; leave undefined to keep the one on file. */
   note?: string
-  /** Shown to the family word for word. May be empty. */
+  /** The owner's private note, kept on the correction rows; families never see it. May be empty. */
   reason: string
 }
 

@@ -102,7 +102,8 @@ export function buildCalendar(options: BuildCalendarOptions): CalendarEntry[] {
   for (const event of events) {
     if (parentView && !event.visibleToParents) continue
     // A multi-day event belongs in the window if any part of it overlaps.
-    const last = event.endsOn ?? event.startsOn
+    // `||`, not `??`: an empty end date means a single day, not "never".
+    const last = event.endsOn || event.startsOn
     if (last < from || event.startsOn > to) continue
     if (event.childId && familyChildIds && !familyChildIds.includes(event.childId)) continue
     entries.push({

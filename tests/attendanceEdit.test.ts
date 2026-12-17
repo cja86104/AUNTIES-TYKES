@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { AttendanceStatus } from '../src/types.ts'
 import {
+  canSaveDay,
   diffDay,
   problemMessage,
   summarizeDay,
@@ -166,5 +167,25 @@ void describe('problemMessage', () => {
   void it('has a plain sentence for every problem code', () => {
     const all = ['bad-time', 'out-not-after-in', 'overlap', 'two-open', 'open-not-last', 'future-time', 'future-date', 'open-on-past-day'] as const
     for (const code of all) assert.ok(problemMessage(code).length > 10, code)
+  })
+})
+
+void describe('canSaveDay', () => {
+  const base = { problemCount: 0, needsChoice: false, changeCount: 0, noteChanged: false, reason: '' }
+  void it('saves a time change, with or without a private note', () => {
+    assert.equal(canSaveDay({ ...base, changeCount: 1 }), true)
+    assert.equal(canSaveDay({ ...base, changeCount: 1, reason: 'Forgot to check out' }), true)
+  })
+  void it('saves a note-only edit when no private note is typed', () => {
+    assert.equal(canSaveDay({ ...base, noteChanged: true }), true)
+    assert.equal(canSaveDay({ ...base, noteChanged: true, reason: '   ' }), true)
+  })
+  void it('refuses a private note with no time change, since it would be thrown away', () => {
+    assert.equal(canSaveDay({ ...base, noteChanged: true, reason: 'Mom called, ran late' }), false)
+  })
+  void it('refuses nothing to save, problems, or an open choice', () => {
+    assert.equal(canSaveDay(base), false)
+    assert.equal(canSaveDay({ ...base, changeCount: 1, problemCount: 1 }), false)
+    assert.equal(canSaveDay({ ...base, changeCount: 1, needsChoice: true }), false)
   })
 })

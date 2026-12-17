@@ -57,5 +57,7 @@ void describe('attendance corrections migration', () => {
     assert.match(sql, /drop policy if exists own_attendance_corrections on public\.attendance_corrections;/)
     assert.doesNotMatch(sql, /create policy/)
     assert.doesNotMatch(sql, /admin_all/)
+    assert.match(sql, /alter publication supabase_realtime drop table public\.attendance_corrections;/)
+    assert.match(sql, /if exists \(/)
   })
 })

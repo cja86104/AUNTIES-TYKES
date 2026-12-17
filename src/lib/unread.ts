@@ -194,9 +194,9 @@ export interface UnreadCounts {
    */
   calendar: number
   /**
-   * Parent only: days on which the owner corrected one of their children's
-   * attendance times since they last opened Attendance (or a child's page),
-   * counted per child per day. Always 0 for the owner, who makes them.
+   * Always 0. It used to count corrections for parents; corrections are now
+   * the owner's private record (owner request, 2026-12-17), so families are
+   * never told. Kept so the parent nav's badge wiring stays type-safe.
    */
   attendance: number
   /**

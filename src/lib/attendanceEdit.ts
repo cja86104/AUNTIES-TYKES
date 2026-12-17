@@ -147,9 +147,28 @@ export function summarizeDay(visits: readonly VisitDraft[], whenNone: 'absent' |
   }
 }
 
+export interface SaveCheck {
+  problemCount: number
+  needsChoice: boolean
+  changeCount: number
+  noteChanged: boolean
+  /** The owner's private note. It is stored only on correction rows, so it needs a time change to keep it. */
+  reason: string
+}
+
+/**
+ * Whether the day editor may save. A private note with no time change is
+ * refused: nothing would carry it, so it would be silently thrown away.
+ */
+export function canSaveDay(check: SaveCheck): boolean {
+  if (check.problemCount > 0 || check.needsChoice) return false
+  if (check.changeCount === 0 && check.reason.trim().length > 0) return false
+  return check.changeCount > 0 || check.noteChanged
+}
+
 export type CorrectionKind = 'time_changed' | 'visit_added' | 'visit_removed' | 'status_changed'
 
-/** One change parents are told about. */
+/** One change to a day, kept as the owner's private correction record. */
 export interface CorrectionDraft {
   kind: CorrectionKind
   visitId: string | null
