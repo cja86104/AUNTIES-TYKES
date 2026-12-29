@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { decodeEntrance } from '../src/world/candidate/asset.ts'
 import { CORNER, entranceVertices, withEntrance } from '../src/world/candidate/entrance.ts'
+import { CANDIDATE_TAG } from '../src/world/candidate/tags.ts'
 import { STRIDE, TAG } from '../src/world/geometry.ts'
 import { buildYard, YARD_LAYOUT } from '../src/world/scenes/yard.ts'
 
@@ -78,7 +79,7 @@ void describe('the entrance export', () => {
     assert.throws(() => decodeEntrance(bytes().slice(0, file.byteLength - 2)), /expected/)
     assert.throws(() => decodeEntrance(damaged((v) => v.setUint16(file.byteLength - 2, 65535, true))), /past the last one/)
     assert.throws(() => decodeEntrance(reworded('"boxwood"', '"boxwooh"')), /unknown palette color "boxwooh"/)
-    assert.throws(() => decodeEntrance(reworded('"doorSign","porchGlass"]', '"doorSing","porchGlass"]')), /unknown tag "doorSing"/)
+    assert.throws(() => decodeEntrance(reworded('"porchGlass","metal"', '"porchGlass","metla"')), /unknown tag "metla"/)
   })
 })
 
@@ -110,7 +111,7 @@ void describe('the yard with the Blender entrance', () => {
     for (let i = 0; i < added; i += 1) present.add(at(i, 9))
     for (const tag of [TAG.door, TAG.doorSign, TAG.porchGlass, TAG.flag]) assert.ok(!present.has(tag), `tag ${tag}`)
     for (let i = added; i < yard.buffer.vertexCount; i += 1) present.add(at(i, 9))
-    for (const tag of [TAG.door, TAG.doorSign, TAG.porchGlass, TAG.flag, TAG.window, TAG.photo]) assert.ok(present.has(tag), `tag ${tag}`)
+    for (const tag of [TAG.door, TAG.doorSign, TAG.porchGlass, TAG.flag, TAG.window, TAG.photo, CANDIDATE_TAG.metal, CANDIDATE_TAG.doorMetal]) assert.ok(present.has(tag), `tag ${tag}`)
   })
 
   void it('stays inside the approved size', () => {

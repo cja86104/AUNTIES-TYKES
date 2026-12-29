@@ -43,8 +43,11 @@ parent stay off. Its visual upgrade follows
 `docs/TYKES-WORLD-BLENDER-BLUEPRINT.md`: read §13 there first, and keep the
 upgrade out of production until release is approved. Its code and exported mesh
 stay in `src/world/candidate/`, which only the lab may import. Compare on the
-real walk with `/__world-lab?walk=1&candidate=1` and `/__world-lab?walk=1`. The
-Blender source is private and never goes in this repo.
+real walk with `/__world-lab?walk=1&candidate=1` and `/__world-lab?walk=1`; add
+`&light=old` to see the new entrance under the live lighting. Until release,
+a change to `src/world/renderer.ts` must also be made in
+`src/world/candidate/renderer.ts`. The Blender source is private and never goes
+in this repo.
 Preview on the landing with `/?world=1` (variant B, the walk-up, Chris's
 pick) or `/?world=1&variant=a` (the hero card); `WORLD_DEFAULTS` in `src/world/config.ts`
 keeps it off for everyone else. With the world off the landing's `main` must

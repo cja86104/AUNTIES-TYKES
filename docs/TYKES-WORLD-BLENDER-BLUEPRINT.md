@@ -325,7 +325,27 @@ Stop release for blank canvas, broken login, missing plain fallback, unreadable 
 
 ## 13 · Living handoff
 
-**Current phase** — Phase 1 accepted. **Next action** — After Chris has pushed the first-frame fix, Phase 2, light the corner, on his go-ahead.
+**Current phase** — Phase 2 built, waiting for Chris’s review and an iPhone reading. **Next action** — Chris compares the two lightings, then runs the lab on his iPhone with meter=1. Phase 3 is not authorized.
+
+**Revision 6 · 2026-12-29 · Phase 2, light the corner**
+
+*State.* Starting revision adcd7f8, which carries the first-frame fix and is on GitHub.
+
+*Decision: one cached shadow map.* A flat projected canopy shadow would need its own pass for the lawn, the wall, the step and the door, on every frame, and could not carry the awning, the eaves or an opening door. One map covers all of them. It is kept between frames and redrawn only when the sun moves a tenth of a degree, the leaves, blossom or mailbox flag change, or the door swings. That is at most once a minute, 868 times on the longest day and 523 on the shortest, plus every frame of a door swing. It fades out before the sun reaches the horizon.
+
+*Also new.* Cooler skylight in shade and warm light thrown up from sunlit ground. Polished metal and window glass with a restrained sky reflection. An amber lantern after dark whose roof shades the wall above it. The brightest whites ease in, so snow, roof and siding keep their edges in winter noon light, one of the Phase 0 weaknesses. The live shade painted on the door is removed in the candidate because the real awning now does it. The drawn ground blobs stay only as faint contact shade.
+
+*Files.* New: candidate/renderer.ts, shaders.ts, shadow.ts, tags.ts, src/world/devRenderer.ts and tests/worldCandidateLight.test.ts. Changed: candidate/asset.ts and the export, lab/WorldLab.tsx (light=old), src/world/WorldHost.ts (two lines that let the lab swap the renderer in development only), and both candidate tests. The shaders are the live ones with named passages exchanged, and fail a test if a passage moves. The renderer is a copy of the live one plus the map, and replaces it at release. A change to renderer.ts before then must be made in both.
+
+*Model.* The awning, lantern, mailbox and lockset have metal roles. A gap between the awning’s slope and its scallops let a line of sun through and is closed. 12,356 vertices as before, 199 kB, 84 kB gzip, sha256 starts f01c986b95204674. Exports repeat exactly.
+
+*Checks, Linux.* Lint, typecheck, test, build and budget exited 0. 423 of 423 unit tests passed. **The production build is byte-identical to a build of adcd7f8.** Browser tests with software rendering: 114 of 116 passed. The two failures are the yard sign color check from Revision 3. An unused counter was removed after that run; every check above and the phone candidate tests were repeated after it.
+
+*Cost.* One more texture: 8 MB on mid and high tier, 2 MB on low. No extra draw call on an ordinary frame. With software rendering at phone size the median frame gap went from 67 to 100 ms. That is not a phone measurement, but it says the smoothing costs something per pixel, so **the iPhone reading decides whether to keep nine samples**. Fewer samples on slower tiers is the first saving.
+
+*Known limits.* Shadows hold still while the leaves sway. The open doorway is still a flat panel until Phase 6. The yard sign, builder sign and maple are still very dark at night. The photo and lettering uploads after the first frame remain.
+
+*Safe to push?* Yes. Nothing visitors download changes.
 
 **Revision 5 · 2026-12-29 · Phase 1 accepted, live first-frame fix**
 

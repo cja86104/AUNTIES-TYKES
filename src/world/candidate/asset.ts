@@ -6,9 +6,9 @@
  * checks everything before returning, so a bad file is an error with a
  * reason and never a half-drawn porch.
  */
-import { TAG } from '../geometry.ts'
 import { PALETTE } from '../palette.ts'
 import type { Rgb, Vec3 } from '../types.ts'
+import { CANDIDATE_TAG } from './tags.ts'
 
 /** Also what scripts/budgetCheck.ts looks for: this text must never reach a production build. */
 export const CANDIDATE_MARK = 'tykes-world-candidate'
@@ -110,7 +110,7 @@ export function decodeEntrance(data: ArrayBuffer): EntranceAsset {
   if (data.byteLength !== indicesAt + indexCount * 2) refuse(`${data.byteLength} bytes, expected ${indicesAt + indexCount * 2}`)
 
   const colorOf: Rgb[] = names(header, 'palette').map((name) => lookup<Rgb>(PALETTE, name, 'palette color'))
-  const tagOf: number[] = names(header, 'tags').map((name) => lookup<number>(TAG, name, 'tag'))
+  const tagOf: number[] = names(header, 'tags').map((name) => lookup<number>(CANDIDATE_TAG, name, 'tag'))
 
   const positions = new Float32Array(vertexCount * 3)
   const normals = new Float32Array(vertexCount * 3)

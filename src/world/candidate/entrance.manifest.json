@@ -47,13 +47,13 @@
     ]
   },
   "blender": "5.3.1",
-  "bytes": 199024,
+  "bytes": 199052,
   "file": "entrance.bin",
   "groups": [
     {
       "name": "awning",
       "swings": false,
-      "tag": "solid",
+      "tag": "metal",
       "triangles": 376,
       "vertices": 690
     },
@@ -67,7 +67,7 @@
     {
       "name": "door-hardware",
       "swings": true,
-      "tag": "door",
+      "tag": "doorMetal",
       "triangles": 230,
       "vertices": 472
     },
@@ -109,7 +109,7 @@
     {
       "name": "mailbox-body",
       "swings": false,
-      "tag": "solid",
+      "tag": "metal",
       "triangles": 76,
       "vertices": 156
     },
@@ -123,7 +123,7 @@
     {
       "name": "sconce",
       "swings": false,
-      "tag": "solid",
+      "tag": "metal",
       "triangles": 244,
       "vertices": 506
     },
@@ -186,17 +186,19 @@
   ],
   "schema": 1,
   "scripts": {
-    "build_entrance.py": "2757edd3c656d312983a55651bab1a3f6affd39e21c223f2c95e1f304fa0d63d",
-    "export_entrance.py": "9f9e83afe9e138f5193b7d4e21ec739752e3bd7974cb260c4f2481a341ebdaae"
+    "build_entrance.py": "9ee0ee2de4af717b0a82732e6fe2eaabfef7bd3c82b3140d987fb085181f45a6",
+    "export_entrance.py": "f53334b63705920aac5c624ccd058b3579c98ad3a66b56e44ac95ec243172b8a"
   },
-  "sha256": "5e783a72d907df974e511c81ab36647fac748304bde5d364bbd72c3cfbd93aea",
+  "sha256": "f01c986b95204674c77758a5f49d8fda72bb9bbdfd8582ab5b984df352db6c02",
   "shadeOne": 200,
   "tags": [
     "solid",
     "flag",
     "door",
     "doorSign",
-    "porchGlass"
+    "porchGlass",
+    "metal",
+    "doorMetal"
   ],
   "vertices": 12356
 }

@@ -17,6 +17,7 @@ import { MAX_DPR } from './capabilities.ts'
 import { easternNow } from './clock.ts'
 import { createContextRecovery } from './contextRecovery.ts'
 import { detectWorld } from './detect.ts'
+import { devRenderer } from './devRenderer.ts'
 import { createFrameMeter, type FrameStats } from './frameMeter.ts'
 import { createGovernor } from './governor.ts'
 import { createLifecycle } from './hostLifecycle.ts'
@@ -215,7 +216,8 @@ function makeRuntime(): Runtime | null {
   canvas.addEventListener('webglcontextlost', onContextLost)
   canvas.addEventListener('webglcontextrestored', onContextRestored)
   try {
-    const renderer = createWorldRenderer(canvas, tier)
+    // In development the lab may put the Yard upgrade's renderer in the live one's place.
+    const renderer = (import.meta.env.DEV && devRenderer()?.(canvas, tier)) || createWorldRenderer(canvas, tier)
     loseExtension = renderer.gl.getExtension('WEBGL_lose_context')
     contexts += 1
     return { canvas, renderer, tier }
@@ -456,7 +458,7 @@ function onContextLost(event: Event): void {
 function onContextRestored(): void {
   if (runtime === null || recovery.restored() !== 'resume') return
   try {
-    runtime.renderer = createWorldRenderer(runtime.canvas, runtime.tier)
+    runtime.renderer = (import.meta.env.DEV && devRenderer()?.(runtime.canvas, runtime.tier)) || createWorldRenderer(runtime.canvas, runtime.tier)
   } catch {
     fail()
     return

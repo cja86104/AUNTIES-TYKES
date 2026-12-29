@@ -1,0 +1,135 @@
+/**
+ * The Yard upgrade's shaders (blueprint Phase 2). CANDIDATE ONLY.
+ *
+ * They are the live shaders (../shaders.ts) with named passages exchanged,
+ * so a change to the live ones carries over, and a change that moves a
+ * passage fails at once (tests/worldCandidateLight.test.ts) instead of
+ * quietly dropping the new light.
+ */
+import { SCENE_FRAGMENT, SCENE_VERTEX } from '../shaders.ts'
+import { CANDIDATE_TAG } from './tags.ts'
+
+function exchange(source: string, changes: readonly (readonly [string, string])[]): string {
+  return changes.reduce((text, [from, to]) => {
+    const parts = text.split(from)
+    if (parts.length !== 2) throw new Error(`The live shader has this passage ${parts.length - 1} times, not once: ${from.trim().slice(0, 80)}`)
+    return parts.join(to)
+  }, source)
+}
+
+const SWINGS = 'if (abs(aTag - 11.0) < 0.05 || abs(aTag - 16.0) < 0.05) {'
+
+const VERTEX = exchange(SCENE_VERTEX, [
+  [SWINGS, `if (abs(aTag - 11.0) < 0.05 || abs(aTag - 16.0) < 0.05 || abs(aTag - ${CANDIDATE_TAG.doorMetal}.0) < 0.05) {`],
+])
+
+export const LIT_VERTEX = VERTEX
+
+/**
+ * The same yard seen from the sun, depth only. What the season has taken away
+ * (leaves, the mailbox flag) and what is only paint on the ground is moved
+ * out of view, a whole triangle at a time, so nothing needs a discard.
+ */
+export const SHADOW_VERTEX = exchange(VERTEX, [
+  [
+    '  gl_Position = uViewProj * vec4(p, 1.0);',
+    `  gl_Position = uViewProj * vec4(p, 1.0);
+  int tag = int(floor(aTag + 0.001));
+  bool gone = tag == 2 || tag == 5 || tag == 13 || tag == 14
+    || (tag == 1 && aVar > max(S_LEAF, S_BLOSSOM * 0.7))
+    || (tag == 12 && aVar > S_LEAF)
+    || (tag == 8 && S_MAILBOX < 0.5);
+  if (gone) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
+  ],
+  // The map is kept between frames, so it holds the trees at rest.
+  ['uTime * 0.9', '0.0'],
+])
+
+export const SHADOW_FRAGMENT = `#version 300 es
+precision mediump float;
+void main() {}
+`
+
+export const LIT_FRAGMENT = exchange(SCENE_FRAGMENT, [
+  ['precision highp float;\n', 'precision highp float;\nprecision highp sampler2DShadow;\n'],
+  [
+    'float backpack(int i) {',
+    `uniform sampler2DShadow uShadow;
+uniform mat4 uShadowMatrix;
+uniform float uShadowStrength;
+uniform float uShadowTexel;
+
+// How much sun reaches this point: 1 in the open, 0 in full shade.
+float sunReaching(vec3 world, vec3 n, float facing) {
+  if (uShadowStrength <= 0.0) return 1.0;
+  // Step off the surface, further where the sun only grazes it, so it does not shade itself.
+  vec3 p = (uShadowMatrix * vec4(world + n * (0.012 + 0.03 * (1.0 - facing)), 1.0)).xyz * 0.5 + 0.5;
+  if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0;
+  p.z -= 0.0004;
+  // Eight smoothed looks round a small ring and one at its heart: a soft edge about four texels wide.
+  float lit = texture(uShadow, p);
+  for (int i = 0; i < 8; i += 1) {
+    float a = float(i) * 2.399963 + 0.4;
+    float r = i < 3 ? 0.9 : 2.0;
+    lit += texture(uShadow, p + vec3(vec2(cos(a), sin(a)) * r * uShadowTexel, 0.0));
+  }
+  return mix(1.0, lit / 9.0, uShadowStrength);
+}
+
+float backpack(int i) {`,
+  ],
+  // The real awning shades the door now; the painted-on shade would double it and swing out with the door.
+  ['    base *= mix(0.98, 0.60, smoothstep(1.45, 2.25, vWorld.y));\n', '    base *= 0.98;\n'],
+  ['    if (tag == 16) base *= mix(0.98, 0.60, smoothstep(1.45, 2.25, vRest.y));\n', ''],
+  [
+    '    emissive = dusk;\n',
+    `    // The lamp: a bright heart behind amber glass, plain frosted glass by day.
+    vec3 fromHeart = vWorld - (uPorchLight.xyz - vec3(0.0, 0.015, 0.0));
+    float heart = 1.0 - smoothstep(0.02, 0.13, length(fromHeart * vec3(1.0, 0.62, 1.0)));
+    base = mix(base * vec3(0.93, 0.95, 0.97), mix(vec3(1.0, 0.72, 0.36), vec3(1.0, 0.97, 0.86), heart), dusk);
+    emissive = dusk;
+`,
+  ],
+  // Under real shade the drawn blob under each thing is only the soft contact beneath it.
+  ['0.22 * (0.35 + 0.65 * S_SUN_I)', '0.22 * mix(0.35 + 0.65 * S_SUN_I, 0.3, uShadowStrength)'],
+  [
+    '  vec3 light = S_AMBIENT * S_AMB_I * hemi + S_SUN_COLOR * S_SUN_I * max(dot(n, normalize(S_SUN_DIR)), 0.0);\n',
+    `  vec3 sunward = normalize(S_SUN_DIR);
+  float facingSun = max(dot(n, sunward), 0.0);
+  float sun = facingSun > 0.0 && S_SUN_I > 0.0 ? sunReaching(vWorld, n, facingSun) : 0.0;
+  // Open sky fills the shade, a touch cooler and stronger the brighter the day.
+  vec3 light = S_AMBIENT * S_AMB_I * hemi * mix(vec3(1.0), vec3(1.11, 1.14, 1.19), S_SUN_I) + S_SUN_COLOR * S_SUN_I * facingSun * sun;
+  // The sunlit ground throws warm light back up under eaves and awnings.
+  light += S_SUN_COLOR * S_SUN_I * max(sunward.y, 0.0) * vec3(0.36, 0.32, 0.25) * (0.55 - 0.45 * n.y);
+  vec3 toEye = normalize(uEye - vWorld);
+  float polish = tag == ${CANDIDATE_TAG.doorMetal} ? 1.0 : tag == ${CANDIDATE_TAG.metal} ? 0.35 : tag == 3 ? 0.3 : 0.0;
+  vec3 glint = vec3(0.0);
+  if (polish > 0.0) {
+    glint += S_SUN_COLOR * S_SUN_I * sun * pow(max(dot(n, normalize(sunward + toEye)), 0.0), 28.0);
+  }
+`,
+  ],
+  [
+    '    light += vec3(1.0, 0.91, 0.75) * dusk * falloff * (0.95 + 0.6 * facing);\n',
+    `    // The lantern's roof keeps its light off the wall straight above it.
+    float under = 1.0 - 0.65 * smoothstep(0.45, 0.95, -towardLamp.y * inversesqrt(max(dist2, 0.001)));
+    light += vec3(1.0, 0.88, 0.68) * dusk * falloff * under * (0.90 + 0.6 * facing);
+    glint += vec3(1.0, 0.85, 0.6) * dusk * falloff * under * pow(max(dot(n, normalize(towardLamp * inversesqrt(max(dist2, 0.001)) + toEye)), 0.0), 28.0);
+`,
+  ],
+  [
+    '  vec3 color = mix(base * light, base, emissive);\n',
+    `  vec3 color = mix(base * light, base, emissive);
+  if (polish > 0.0) {
+    // The sky in the glass and metal, strongest at a glancing angle: it covers the color, never tints it.
+    float edge = pow(1.0 - max(dot(n, toEye), 0.0), 3.0) * (0.3 + 0.7 * S_SUN_I);
+    color = mix(color, mix(S_HORIZON, S_TOP, clamp(reflect(-toEye, n).y, 0.0, 1.0)) * S_AMB_I, edge * polish * 0.6);
+    color += glint * polish;
+  }
+  // Ease the brightest light in rather than cutting it off, so snow, siding and trim keep their edges.
+  // All three channels shrink together: her window's amber stays amber.
+  float peak = max(color.r, max(color.g, color.b));
+  if (peak > 0.82) color *= (0.82 + 0.18 * (1.0 - exp(-(peak - 0.82) / 0.2))) / peak;
+`,
+  ],
+])

@@ -1,5 +1,5 @@
 /**
- * The entrance modelled in Blender (blueprint Phase 1), in the development
+ * The entrance modelled in Blender and its light (blueprint Phases 1 and 2), in the development
  * lab only: on the landing's real walk it draws without errors, its door opens
  * and leads to the login, and an export that cannot be read is reported
  * instead of drawn. Run with `npm run test:e2e -- e2e/candidate.spec.ts`.
@@ -78,4 +78,55 @@ test('candidate: without candidate=1 the export is never fetched', async ({ page
   await page.goto('/__world-lab?walk=1&date=2026-07-15&minutes=720')
   await page.waitForFunction(() => window.__world?.ready === true, undefined, { timeout: 15_000 })
   expect(asked.filter((url) => url.includes('entrance.bin'))).toEqual([])
+})
+
+/** Mean brightness, 0 to 1, of a small patch round a point of the picture. */
+async function brightness(page: Page, x: number, y: number): Promise<number> {
+  const bytes = await page.evaluate(([nx, ny]) => window.__world?.pixels(nx, ny, 12, 12) ?? [], [x, y] as const)
+  let sum = 0
+  for (let i = 0; i < bytes.length; i += 4) sum += 0.2126 * (bytes[i] ?? 0) + 0.7152 * (bytes[i + 1] ?? 0) + 0.0722 * (bytes[i + 2] ?? 0)
+  return sum / Math.max(1, bytes.length / 4) / 255
+}
+
+async function anchorAt(page: Page, name: string): Promise<[number, number]> {
+  const point = await page.evaluate((anchor) => window.__world?.anchor(anchor) ?? null, name)
+  if (point === null) throw new Error(`no anchor ${name}`)
+  return point
+}
+
+/** The door sign's patch between its lettering and its lower edge, at the end of the walk. */
+async function signFoot(page: Page, date: string, minutes: number, extra = ''): Promise<number> {
+  await page.goto(`/__world-lab?walk=1&candidate=1&date=${date}&minutes=${minutes}${extra}`)
+  await page.waitForFunction(() => window.__world?.ready === true && window.__world.frames > 3, undefined, { timeout: 15_000 })
+  await toTheDoor(page)
+  await page.waitForTimeout(400)
+  const [x] = await anchorAt(page, 'door')
+  const [, top] = await anchorAt(page, 'doorTopLeft')
+  const [, bottom] = await anchorAt(page, 'doorBottomRight')
+  // 1.36 up a door that runs from 0.25 to 2.25.
+  return brightness(page, x, bottom + (top - bottom) * 0.555)
+}
+
+test('candidate light: the awning shades the sign at summer noon and lets the low winter sun under it', async ({ page }) => {
+  // Two full-screen worlds, one after the other, are slow without a real graphics card.
+  test.setTimeout(90_000)
+  const summer = await signFoot(page, '2026-07-15', 794)
+  const winter = await signFoot(page, '2026-01-15', 737)
+  expect(winter).toBeGreaterThan(summer + 0.05)
+  // Shaded, but still easy to read against its dark lettering.
+  expect(summer).toBeGreaterThan(0.55)
+})
+
+test('candidate light: the welcome stays bright enough to read after dark', async ({ page }) => {
+  expect(await signFoot(page, '2026-07-15', 1290)).toBeGreaterThan(0.45)
+})
+
+test('candidate light: both lightings run on the same entrance without GL errors', async ({ page }) => {
+  // Two full-screen worlds, one after the other, are slow without a real graphics card.
+  test.setTimeout(90_000)
+  for (const extra of ['', '&light=old']) {
+    await signFoot(page, '2026-07-15', 794, extra)
+    expect(await page.evaluate(() => window.__world?.glError())).toBe(0)
+    expect(await page.evaluate(() => window.__world?.contexts)).toBe(1)
+  }
 })

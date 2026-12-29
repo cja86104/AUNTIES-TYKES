@@ -9,17 +9,20 @@
  * the real one; read once per page load), texture=missing (a photo that
  * cannot load, so the porch wall must fall back to its palette color), candidate=1
  * (the entrance modelled in Blender, blueprint Phase 1; read once per page load),
+ * light=old (that entrance under the live site's lighting; read once per page load),
  * walk=1 (the landing's real scroll walk and door, on a bare page). It exposes the host's debug view on `window.__world` for the
  * e2e tests and shows a frame-time readout with meter=1.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { loadEntrance } from '../candidate/load.ts'
+import { createLitRenderer } from '../candidate/renderer.ts'
 import { withEntrance } from '../candidate/entrance.ts'
 import type { EntranceAsset } from '../candidate/asset.ts'
 import { WORLD_STORAGE_KEY } from '../config.ts'
 import type { FrameStats } from '../frameMeter.ts'
 import { restCamera } from '../camera.ts'
+import { setDevRenderer } from '../devRenderer.ts'
 import { calibrationScene } from '../scenes/calibration.ts'
 import { buildYard } from '../scenes/yard.ts'
 import type { EasternNow, Layout, OpenState, SceneId, Tier } from '../types.ts'
@@ -40,6 +43,7 @@ try {
 // The Blender entrance: fetched before the world starts, so the first frame already has it.
 const candidate = new URLSearchParams(window.location.search).get('candidate') === '1'
 let entrance: EntranceAsset | null = null
+setDevRenderer(candidate && new URLSearchParams(window.location.search).get('light') !== 'old' ? createLitRenderer : null)
 const entranceLoaded: Promise<void> = candidate
   ? loadEntrance().then((asset) => {
       entrance = asset
