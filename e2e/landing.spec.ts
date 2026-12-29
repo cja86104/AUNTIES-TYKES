@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { restCamera, yardCamera } from '../src/world/camera.ts'
 
 const HEADLINE = "Welcome to your Auntie's Tykes portal."
 
@@ -208,6 +209,60 @@ test('landing B: the yard stays pinned for the whole walk (no blank screens)', a
   const width = page.viewportSize()?.width ?? 1440
   expect(door, 'the door at the end of the walk').not.toBeNull()
   expect(Math.abs((door?.x ?? 0) + (door?.width ?? 0) / 2 - width / 2), 'door centred').toBeLessThan(width * 0.15)
+})
+
+/** Notes where the camera stood for every frame the yard draws, from the very first one. */
+async function trackCamera(page: Page) {
+  await page.addInitScript(() => {
+    const eyes: number[][] = []
+    Reflect.set(window, '__eyes', eyes)
+    const gl = WebGL2RenderingContext.prototype
+    const names = new WeakMap<WebGLUniformLocation, string>()
+    const find = Reflect.get(gl, 'getUniformLocation')
+    gl.getUniformLocation = function (program, name) {
+      const location = find.call(this, program, name)
+      if (location !== null) names.set(location, name)
+      return location
+    }
+    const send = Reflect.get(gl, 'uniform3f')
+    gl.uniform3f = function (location, x, y, z) {
+      if (location !== null && names.get(location) === 'uEye') eyes.push([x, y, z])
+      send.call(this, location, x, y, z)
+    }
+  })
+}
+
+/** The first camera drawn since the last call, once one has been. */
+async function firstEye(page: Page): Promise<number[]> {
+  await page.waitForFunction(() => (Reflect.get(window, '__eyes') as number[][]).length > 0, undefined, { timeout: 15_000 })
+  return page.evaluate(() => (Reflect.get(window, '__eyes') as number[][]).splice(0)[0] ?? [])
+}
+
+function expectEye(eye: number[], wanted: readonly number[]) {
+  wanted.forEach((value, k) => expect(eye[k], `camera drawn at ${eye.join(', ')}`).toBeCloseTo(value, 2))
+}
+
+test('landing B: the very first frame already stands at the start of the walk', async ({ page }) => {
+  await trackCamera(page)
+  await page.goto('/?world=1&variant=b')
+  expectEye(await firstEye(page), yardCamera(0).eye)
+
+  // And again on coming back, when the world is still warm from the last visit.
+  await waitForWorld(page)
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/contact')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(page.locator('[data-world]')).toHaveCount(0)
+  await page.evaluate(() => (Reflect.get(window, '__eyes') as number[][]).splice(0))
+  await page.goBack()
+  expectEye(await firstEye(page), yardCamera(0).eye)
+})
+
+test('landing A: the hero card still opens on its own view of the yard', async ({ page }) => {
+  await trackCamera(page)
+  await page.goto('/?world=1&variant=a')
+  expectEye(await firstEye(page), restCamera('yard', 'window').eye)
 })
 
 test('landing B: one scroll carries past the doorstep without snapping back', async ({ page }) => {

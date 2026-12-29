@@ -64,6 +64,12 @@ export default function WorldWindow({ side, scene, layout, fill = false, progres
   const pins = useRef<(HTMLAnchorElement | null)[]>([])
   const [meter, setMeter] = useState<string | null>(null)
 
+  // Where the walk stands now, for the first frame: the world loads later than this renders.
+  const walk = useRef(progress)
+  useEffect(() => {
+    walk.current = progress
+  }, [progress])
+
   useEffect(() => {
     if (!on) return
     let cancelled = false
@@ -75,6 +81,8 @@ export default function WorldWindow({ side, scene, layout, fill = false, progres
         if (cancelled || element === null) return
         host.current = module
         unsubscribe = module.subscribe(() => setStatus(module.getStatus()))
+        // Before the first frame, or it is drawn from the hero card's view and then jumps to the walk.
+        module.setProgress(walk.current ?? null)
         release = module.acquire(element, { side, scene, layout })
         setStatus(module.getStatus())
       })

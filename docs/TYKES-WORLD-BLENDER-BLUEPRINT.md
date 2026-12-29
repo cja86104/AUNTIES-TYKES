@@ -325,7 +325,21 @@ Stop release for blank canvas, broken login, missing plain fallback, unreadable 
 
 ## 13 · Living handoff
 
-**Current phase** — Phase 1 built, waiting for Chris’s review of the look. **Next action** — Chris compares old and new in the lab, then approves the visual standard or asks for changes. Phase 2 is not authorized.
+**Current phase** — Phase 1 accepted. **Next action** — After Chris has pushed the first-frame fix, Phase 2, light the corner, on his go-ahead.
+
+**Revision 5 · 2026-12-29 · Phase 1 accepted, live first-frame fix**
+
+*Approved by Chris.* The Phase 1 look is the visual standard for the rest of the house. The deeper awning stays. The first-frame fix goes to the live yard now, ahead of the upgrade.
+
+*Fixed.* src/world/WorldWindow.tsx now gives the host the visitor’s place on the walk before the first frame, so the yard no longer opens on the hero-card view and jumps. This is a live change, separate from the candidate. Starting revision 2e52a2a.
+
+*Test.* e2e/landing.spec.ts records the camera of every frame. The new test failed on the old code with the camera at (13, 7, 38) and passes now on desktop and phone, on a first visit and on coming back from another page. A second test confirms the hero card keeps its own view.
+
+*Checks, Linux.* Lint, typecheck, test, build and budget exited 0. 413 of 413 unit tests passed. Entry script 99.8 kB, entry CSS 11.0 kB, WorldHost 22.5 kB, all unchanged. Browser tests with software rendering: 108 of 110 passed. The two failures are the yard sign color check from Revision 3. Not measured on an iPhone.
+
+*Still open.* The photo and lettering uploads right after the first frame (Revision 3) can still cause a brief hitch on a phone. An iPhone ?meter=1 reading, W1 and W2 are still needed from Chris.
+
+*Safe to push?* Yes. To undo it, restore src/world/WorldWindow.tsx from 2e52a2a.
 
 **Revision 4 · 2026-12-28 · Phase 1, prove the pipeline**
 
