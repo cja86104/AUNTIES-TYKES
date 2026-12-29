@@ -1,0 +1,406 @@
+# Auntie’s Tykes | The living walk-up
+## Master design and implementation blueprint · 28 December 2026 · v1.1 (live weather added)
+
+**A little world that grows with them**
+
+A parent recognizes the house from the street. As they turn up the driveway, they discover what has changed since their last visit. At the step, the light falls across a familiar welcome. The door really opens, and it takes them where they came to go.
+
+**Scope** — The public Yard walk-up only. Creative direction accepted for documentation. This document authorizes no implementation, budget change, deployment or Git operation. The current site is live, and this upgrade stays separate from it until release (§12). The design goal is award-caliber craft, with everyday use by families as the deciding test.
+
+## 01 · Start here in every new chat
+
+Read [AGENTS.md](../AGENTS.md), this entire document, and the latest handoff in §13. Read the actual working tree before planning. Compare it with the evidence below. Use read-only Git inspection. Preserve concurrent edits. Never branch, stage, commit, push, merge, reset or deploy on the owner’s behalf without explicit authorization.
+
+1. Identify the last accepted phase, any open gate and the precise next task. A passing test or an existing file alone does not establish acceptance. If the record and code disagree, report the discrepancy and verify the affected work before advancing.
+2. Read the [original design](superpowers/specs/2026-11-21-tykes-world-design.md), [implementation plan](superpowers/plans/2026-11-21-tykes-world.md), [house agreement](superpowers/specs/2026-12-05-yard-her-house-design.md), [budgets](WORLD-NUMBERS.md), [asset ledger](WORLD-ASSETS.md) and [world provenance](../src/world/PROVENANCE.md). Inspect the source and tests for the named phase. Never infer behavior from a screenshot.
+3. Apply current owner instructions and repository rules. This blueprint guides the upgrade. Older plans explain the existing build. Keep existing owner restrictions unless explicitly revised. Record approved changes to this design in §13.
+4. On authorization, complete **one named phase**. Read back the diff and this blueprint, run §11, update §13, report evidence and stop for review. A request for advice or documentation does not start a build. Never mark a gate passed with missing evidence.
+5. Keep work production-quality, strict TypeScript, no suppressions, fabricated results, demo data, unfinished substitutes or new dependencies without permission. No framework migration. No changes to AI routing, existing APIs, authentication, portal data, RLS, billing or business operations. The one approved addition is the read-only weather endpoint in §06A.
+
+**Resume instruction for a new chat**
+
+> Read AGENTS.md and docs/TYKES-WORLD-BLENDER-BLUEPRINT.md completely. Verify the current repository against §13. Tell me the active phase and any unresolved decisions. If I have authorized work, complete only that phase, preserve the live yard and plain site, verify it, update the handoff and stop for my review.
+
+## 02 · What exists and what must survive
+
+Inspection baseline **f0e420f7538e522265f24c79ebbd72a56c693bcb**. Recheck on every handoff. Paths in the table are relative to [src/world](../src/world/).
+
+| Authority | Contract |
+|---|---|
+| config.ts, worldMode.ts, useWorldMode.ts, PlainViewToggle.tsx | Landing enabled, variant B walk-up. Admin and parent worlds off. Keep variant A, the visit preference, query behavior and plain fallback. Earlier off-by-default notes are historical. |
+| LandingWorld.tsx, useStageProgress.ts, WorldWindow.tsx | Pinned, scroll-controlled stage, hint, real projected links and fallback. Preserve the sticky ancestor’s overflow-x-clip. Never replace it with overflow-x-hidden. |
+| WorldHost.ts, hostLifecycle.ts, contextRecovery.ts, capabilities.ts, detect.ts | Reuse the session WebGL2 context, host lifecycle, capability decisions and recovery. No parallel renderer or second canvas competing for GPU resources. |
+| scenes/yard.ts, geometry.ts, sceneSpec.ts, palette.ts | Seeded yard, YARD_LAYOUT, palette, mesh data, lights, decals, anchors and bounds. Match them before changing silhouettes. |
+| camera.ts, matrix.ts | Cubic walk, responsive fit, projected anchors and rest views. Preserve scroll reversibility and access on narrow screens. |
+| clock.ts, sky.ts, season.ts, hours.ts, renderState.ts | Eastern calendar, Camp Hill solar cycle, continuous environmental ramps, hours and operational state. Never derive operating status from brightness. |
+| renderer.ts, shaders.ts, particles.ts, stringLights.ts | Live daylight, fog, foliage, snow masks, warm windows, porch light, door animation, GPU particles and seasonal bulbs. |
+| decals.ts, texture.ts, lettering.ts | Approved rainbow image, live lettering, fallback colors and readable sign faces. Preserve texture order and orientation. |
+| governor.ts, frameMeter.ts, lab/WorldLab.tsx | Current governor scales particles down to one quarter. Broader quality controls are proposed work. The lab is development-only. |
+
+Keep the plain landing main byte-identical to the matching e2e/snapshots/home-plain.*.html. Do not refresh snapshots to conceal a regression. Preserve navigation, parent login, linked Allen Code Co. lawn sign and the rest of the public page. No new floating brand or door pill. Preserve en/es/vi parity for any approved new interface text.
+
+**Privacy** — Keep the reference photograph out of the repository, exported assets, packed Blender data, thumbnails and public build. No address, number, geotags, identifiable people, private floor plan, attendance signals, children’s names or personal artwork. The existing approved rainbow-wall image is a separate asset. No claim of licensure. Never publish an asset without documented rights.
+
+## 03 · Art direction and acceptance standard
+
+Make the home feel like a hand-built miniature from an illustrated children’s book. Keep the low-poly character through deliberate planes, soft edge highlights, restrained surface variation and warm bounced color. A leaf should read as a leaf at arm’s length and a group of leaves should read as one beautifully shaped mass from the curb.
+
+- **Silhouette first.** The low ranch roof, striped awning, projecting bay, dark door, open carport and umbrella maple must identify the property even in a small grayscale image.
+- **Three depths.** Foreground planting, stone and sign edges move past quickly. The house and maple hold attention. Receding tall trees, spruce, hills and clouds soften into the sky. Keep visual gaps between layers. Reject background hills that obscure the home or leave mobile views empty.
+- **Color hierarchy.** Keep the existing palette. White siding and navy shutters anchor it. Brick and wood provide warmth. Maple reds, rainbow colors and garden accents draw the eye. Preserve brand blue #4F77D9, sunny #F5B942, sage #5DC4A6, ink #2b2f3a and canvas #FBFAF7 where used. Keep existing lettering and typography.
+- **Detail follows distance.** Spend geometry on visible silhouettes, the passing garden and the door. Use color, bevel highlights and baked contact depth for small recesses. Reject noisy photographic textures, harsh black seams, plastic gloss, oversaturated bloom and repetitive perfect spacing.
+- **Calm motion.** One small discovery can lead the eye at a time. Still frames must carry the composition. No intro film, autoplay tour, compulsory wait, looping spectacle, scroll hijacking, artificial camera bob or time-lapse on arrival.
+- **Identity boundaries.** No invented gate, picket fence, swing, post mailbox or neighborhood recreation. The wall mailbox stays. Keep the actual proportions and distinctive details of this home.
+
+Review the first view, driveway turn and doorstep side by side at desktop and portrait phone size. Reject an upgrade if it only looks better in Blender, in a single season, or on desktop.
+
+## 04 · Direct the walk
+
+Start with the current four-screen progression and camera. The five visual beats below guide composition. They do not require five mechanical stops or a new spline.
+
+| Progress | Eye → target in existing world units |
+|---|---|
+| 0% | (15, 1.75, 11.6) → (1.2, 1.4, 4.1) |
+| 35% | (8.6, 1.7, 11.2) → (3, 1.1, 4.2) |
+| 60% | (7, 1.68, 7.7) → (0.6, 1, 4.6) |
+| 100% | (−0.4, 1.6, 6.3) → (−0.6, 1.27, 3.6) |
+
+Current walking field of view is 48 degrees, with fit aspect 1. Import these views into the authoring scene and compare against actual browser projections. The browser is authoritative.
+
+| Beat | What the visitor should notice | Reject if |
+|---|---|---|
+| 0–20% · Street | Roofline, red maple or winter branches, readable yard sign, time of day. Frame the edges with nearby grass. | A plant hides the sign, house is tiny, sky dominates or the phone loses the property. |
+| 20–45% · Driveway | Sign thickness passes close. Flowers, chalk and concrete joints move at distinct depths. | Foreground slides like a flat card or crosses the camera. |
+| 45–70% · Turn | Rainbow window becomes a discovery. Recessed frames, brick and interior depth come into focus. | Glare hides the rainbow or a sudden camera turn breaks the walk. |
+| 70–90% · Step | Stones lead into ivy, wall mailbox, metal folds and warm sconce. The awning naturally shades the approach. | Geometry clips, lighting jumps or the viewer loses the entrance. |
+| 90–100% · Welcome | Door sign is clear day and night. A deliberate activation swings the door and plaque together, briefly revealing a warm entry on the way to /login. | A pause traps scrolling, a sign floats, a second tap is required or navigation waits on an asset. |
+
+Retain direct scroll, touch, reverse scroll, keyboard access, the existing hint and normal continuation into the page. No hold at the door. Never navigate just because scroll reaches 100%. Keep the invisible focusable door link, accessible name, visible keyboard focus, projected bounds and reduced-motion path. Preserve ordinary login access on failure. Test the builder link separately. Keep signage clear of browser chrome and safe areas during rotation and mobile toolbar resizing.
+
+## 05 · Blender art inventory
+
+### House and entry
+
+Use YARD_LAYOUT as the scale reference. The shell is 13 × 7, wall height 2.6, roof rise 1.15 and overhang 0.7. Front faces +Z. Door center x = −0.6, width 0.95, height 2.0. Preserve the left triple window, bay on the right, and open carport beyond. Recheck values against source before export.
+
+| Group | Model and finish | Live behavior |
+|---|---|---|
+| Shell | Overlapping white siding, softened fascia, soffits, shingle courses, ridge and drip edges. Use simplified courses away from the walk. | Separate snow coverage and clean eave light anchors. |
+| Front wall | Recessed mortar, varied brick faces below triple window, dimensional sill, navy shutter louvers. | Contact shade follows recesses. Avoid moiré when moving. |
+| Glazing | Recessed frames, restrained sky tint, subtle angle-dependent reflections and shallow room layers. Small brown bay roof on brackets. | Keep the rainbow visible through the bay and the missing-image fallback intact. |
+| Entry | Dark recessed door panels, knob, trim, weather strip, nail, ribbon, plaque and striped folded metal awning with supports. | Hinge, hardware and lettering move together. Fixed frame, mailbox, flag base and sconce stay clear of the swing. |
+| Porch | Detailed glass fixture, wall mailbox with articulated flag, ivy, worn concrete step, gentle aggregate. | Dusk light reaches the plaque and step. Preserve flag semantics without exposing private activity. |
+| Carport | Finished posts, structural joints, white rail and dimensional edges. | Keep open sightlines and correct post light placement. |
+| Interior | Shallow invented entry and bay layers, warm wall, shelf, books, wooden toy, curtain and anonymous original art. | Window glow follows existing status. Show parallax through glass and the open door. Never render a private interior map. |
+
+### Signature Japanese maple
+
+Build **winter first**. At (−9.3, 0, 6.2), sculpt an uneven root flare, twin twisting trunks, graceful low divisions, tapering secondary forks and a wide asymmetric umbrella. Review bare against bright snow and a dark sky before adding foliage.
+
+Group foliage by branch and depth. Shape the outer contour with selected recognizable maple leaves, keeping denser interiors economical. Assign stable variation values to clusters so fall and regrowth expose real branching without flicker. Preserve the red family throughout the leaf season. Keep branch tips flexible and roots still. Wind affects connected leaves coherently. Place snow on upward-facing surfaces and bulbs along actual limbs. Update particle bounds and branch anchors with the asset. No floating caps, orphan bulbs or detached shadows after leaf loss.
+
+### Ground and garden
+
+Keep the mown stripes, slab sidewalk, curb, street, drive and cleared path. Sculpt shallow grade changes, recessed beds, irregular beveled stepping stones, grass tufts where pavement meets soil, mulch, stones, ground cover, layered evergreen boxwoods and the existing spruce and taller trees. Seat everything into the terrain. Avoid visible intersections, hovering and depth flicker.
+
+The December house spec includes a driveway flower bed. The inspected yard builder has no dedicated flower bed. Treat it as **new work**. Run the bed along the drive with intentional gaps at crossings and signs. Author clusters with growth, flowering and dormant forms. Keep the walking route and snow-cleared pavement clear. At phone width, test the bed as a framing edge throughout the turn.
+
+## 06 · The calendar is part of the design
+
+Keep one live Eastern clock. Read seasonOn, solarTimes and the current state pipeline. No separate Blender calendar, fixed daylight schedule or four complete season downloads. Snow lying on the ground, roof and branches is a designed seasonal state, not a report of current weather. Live weather is a separate layer on top of the calendar, defined in §06A. It never changes a date ramp. Preserve leap years, DST, date rollover and correct return from a suspended tab.
+
+| Existing control | Exact behavior to preserve | Art direction |
+|---|---|---|
+| leaf | Rises Apr 10–May 10, falls Oct 25–Dec 1 | Buds and small scarlet clusters reveal branches. Full burgundy canopy in summer. Gradual thinning to bare wood. |
+| turn | Increases Sep 22–Oct 15, resets Mar 6–20 while bare | Layer scarlet patches across the maple and gold, orange and rose through background foliage. Avoid uniform recoloring. |
+| blossom | Apr 10–May 10, peak Apr 25 | Delicate blossom accents and petals. Keep the maple red. Let garden flowers have species-specific schedules. |
+| snow | Builds Dec 1–21, holds through Feb 15, melts by Mar 15 | Uneven drifts on lawns, branch tops, shrubs, signs, spruce and roof. Preserve different roof and ground melt patterns. Keep drive and walk shoveled. |
+| lights | Dec 1 through Jan 6 inclusive | Warm scallops across front eave, carport post, trunks, limbs, bushes and yard sign. Keep ridge, windows and door clear. Dusk strengthens glow. |
+| particles | Existing seasonal eligibility, light response and tier budgets. §06A decides what falls while a fresh weather reading is available | Autumn leaves, spring petals, snow, motes and summer fireflies. Keep silhouettes legible and movement sparse. |
+
+**Garden progression** — Spring shoots, daffodils, tulips and fresh greens give way to coneflowers and black-eyed Susans. Autumn brings mums, amber ornamental grasses, seed heads and fallen leaves. Winter leaves stems and evergreen structure beneath snow. Blend adjacent states with stable plant identities. Use local position and seed for variety. No random reshuffle on reload.
+
+**Daily progression** — Predawn retains cool readable silhouettes. Dawn picks out roof edges and leaf rims. Midday exposes contact depth without crushing shadows. Late sun lengthens the shade across the lawn. Blue hour balances warm glass and cool sky. At night the sconce leads to the plaque, snow picks up reflected warmth and the sky retains depth. Preserve daylight-dependent atmosphere even on a closed day. Clouds may soften this light (§06A) but never move sunrise or sunset.
+
+**Operational truth** — Keep hours.ts and the actual event inputs authoritative. Its 08:00–17:30 constants are documented as provisional, never present them as newly confirmed hours. Preserve before-hours, open, after-hours, closure and early-close handling. Trace what reaches the public scene before claiming calendar integration. Do not expose private events or infer occupancy. The sconce follows darkness independently of the open sign.
+
+## 06A · Live weather
+
+Added 28 December 2026 at Chris’s request. The yard already follows the real date and the real sun. It should also follow the real sky over Camp Hill. If it is raining when a parent opens the page, it is raining on her lawn.
+
+**What the visitor sees**
+
+| Real weather | In the yard | Stays the same |
+|---|---|---|
+| Clear | Today’s sky, sun, stars and shadows, unchanged | Everything |
+| Partly cloudy, overcast | Soft layered cloud, cooler light, fainter direct shadow, fewer or no stars | Time of day, sunrise and sunset |
+| Drizzle, rain | Fine falling streaks, darker wet pavement, steps and roof, a gentle sheen near the sconce at night | Both signs, the door and the rainbow stay readable |
+| Thunderstorm | The heaviest rain, the darkest cloud, stronger wind. **No lightning, no flashes, no sound.** Flashing is a seizure risk and this is a page for families | The welcome still feels warm |
+| Snow falling | Flakes by intensity, from a few to steady | Snow lying on the ground follows the §06 calendar |
+| Sleet, freezing rain, mixed | Light rain and light snow together | No ice hazard effect |
+| Fog, mist | Hills and tall trees soften first. The house stays recognizable from the street | Door and signs are clear at the step |
+| Wind | Wider sway in the maple, flowers and curtains, and slanted rain, snow and leaves | Trunks, signs, door and links hold still |
+
+**Calendar and weather together.** The calendar owns leaves, color, blossom, lying snow, string lights and garden growth. Weather owns cloud, falling rain and snow, fog, wetness and wind. Rain suppresses petals, motes, fireflies and butterflies. Falling autumn leaves continue. Wet shading applies only where no snow lies. Snow falling onto an autumn lawn does not settle in this version, because a current reading does not reliably give snow depth.
+
+**When weather is unknown.** With no reading, a failed request, an unrecognized condition or a reading older than 90 minutes, the yard looks exactly as it does today, seasonal snowfall included. Never guess, never show an error to a family, and never hold an old storm on screen.
+
+**It is decoration.** No temperature, forecast, warning, closure or safety message. It does not affect hours, the calendar, attendance, messages or Ro. Never present it as a source for deciding whether to travel or whether care is open.
+
+### Data source
+
+| Option | Free terms, checked 28 December 2026 | Effect here |
+|---|---|---|
+| **National Weather Service, api.weather.gov (recommended)** | No API key at present. Open data, free for any purpose. Requires an identifying User-Agent with contact details. Rate limit is not published. Readings can lag by about 20 minutes. The service says a key may be required in future | Nothing to sign up for, no secret to protect, no credit line on her page |
+| OpenWeather, free plan | Needs an account and API key. 60 calls a minute and 1,000,000 a month. Commercial use allowed. Visible credit “Weather data provided by OpenWeather” is mandatory | Works, but adds a secret and a credit line that needs the owner’s approval |
+| Open-Meteo, free plan | Non-commercial use only | **Ruled out.** This is a business site |
+
+Sources: weather.gov/documentation/services-web-api, openweathermap.org/full-price, docs.openweather.co.uk/faq, open-meteo.com/en/terms. Recheck terms before release.
+
+Keep the provider behind one server module so it can be replaced without touching the scene. If a key is ever used it is server-only and never VITE_-prefixed.
+
+### Data path
+
+1. A visitor’s browser never calls the weather service. It calls one same-origin GET /api/weather, which accepts no input. No visitor location, IP address, cookie or identifier is passed on. The server asks about one fixed public weather station near Camp Hill, never her address.
+2. The server validates the reading with the existing zod dependency and returns only normalized values: cloud, rain, snow, fog and wind from 0 to 1, plus the observation time. Provider names, raw text and errors do not reach the page.
+3. Cache the answer at the edge for 10 minutes and allow a stale copy while refreshing, so traffic does not multiply upstream calls. Use a short upstream timeout. Return “no reading” on failure and cache that briefly.
+4. The page asks only when the world is on, only **after the first frame is drawn**, then every 10 minutes while visible and on return from a suspended tab. Weather must never delay the first frame, the walk or the door. Cancel requests on navigation.
+5. Ease between readings. Proposed: about 8 seconds for the first reading, about 60 seconds for later changes. Never pop.
+
+### Fit with the existing renderer
+
+- Add a pure src/world/weather.ts for the weather state, easing, freshness and precedence rules, tested like season.ts and sky.ts. Keep seasonOn, solarTimes and skyAt unchanged. Apply weather to their results as a separate step.
+- The render state’s last vec4 (renderState.ts, slot 9) carries door and three unused values. Use those for cloud, wetness and wind. Keep RENDER_STATE_LENGTH at 40 and update the shader defines and comments in the same change.
+- Dim direct sun for cloud **in the shader light calculation**, not by lowering sky.sunIntensity. The sconce, string-light glow and motes read that value, so lowering it would switch on the porch light at noon.
+- Fog adjusts the existing fog color and range. Preserve door and sign contrast at 90–100% of the walk.
+- Rain is a new particle kind on the existing GPU path, inside the existing tier budgets of 150, 300 and 600 in total. The governor continues to scale it. Do not raise a budget to make rain look heavier. Lengthen streaks first.
+- Particle position is speed multiplied by elapsed time. Changing speed or wind frequency mid-flight would make everything jump. Change amplitude, or accumulate a drift offset, and never rescale time.
+- WorldHost refreshes state about once a second outside door movement. An 8-second fade at that rate would step visibly, so update state per frame while weather is easing and return to the slower rate afterwards.
+- Quantize particle counts so easing does not rebuild and upload the buffer continuously.
+- Wetness darkens upward-facing surfaces by normal. It needs no new vertex attribute or tag.
+- Measure size early. The last local build put WorldHost at 22.6 kB of its 23.4 kB limit, leaving about 0.8 kB. Keep provider parsing on the server. If weather does not fit, report the measured size and ask before changing the cap.
+- Extend the development lab with a weather parameter (clear, cloudy, overcast, drizzle, rain, storm, snow, mixed, fog, none) and a wind value, so every state can be reviewed without waiting for the sky. Lab only, never in the public build.
+
+### Decisions needed from Chris
+
+| ID | Question | Recommendation |
+|---|---|---|
+| W1 | Which weather source? | National Weather Service. Also supply the contact email to put in the required User-Agent |
+| W2 | In winter, flakes currently drift down every day from December to mid-March. Should they fall only when it is really snowing? | Yes whenever a fresh reading exists. Snow lying on the yard stays on its calendar. This changes a look the owner approved, so show her |
+
+## 07 · Light and small discoveries
+
+1. Bake ambient occlusion only for fixed contact detail beneath eaves, between boards, around frames and at foundations. Keep direct sun, seasonal foliage, open doors and movable objects out of permanent shading. Check for double-darkening at night.
+2. Prototype a moving projected canopy shadow driven by the existing solar vector, softened and attenuated near the horizon. Compare with a tightly bounded shadow map only if necessary and measured. Branches cast a winter pattern. Leaf coverage changes summer density. Fade direct shadows as sunlight falls. Remove overlapping proxy shadows only in the candidate after comparison.
+3. Add restrained backlight on thin red foliage using sun direction and viewing angle. Keep trunk and evergreen materials opaque. Test daylight against pale sky and snow.
+4. Separate diffuse paint, glass, metal and warm light through simple material responses. Keep reflections subordinate to lettering and rainbow art. Preserve the sconce’s fixed position, warm spill and door readability throughout the hinge arc. Avoid expensive full-scene reflections.
+5. Use one coherent breeze across grass, leaves, flowers and curtains with phase offsets and anchored roots. Calm it under snow. Its strength follows live wind when a fresh reading exists (§06A), within a gentle maximum. Keep the actual door, hotspots and readable text stationary until interaction.
+
+**Signature detail — sidewalk chalk.** Draw original anonymous sun, rainbow, flower, hopscotch and little-house marks directly on the driveway plane. Use stable Eastern week and day selection so a drawing can appear, gently wear away and change over the week. Preserve perspective and pavement grain. Fade as cold weather arrives even on cleared pavement, and fade it while the pavement is wet. Keep it away from link targets. No analytics, persistent visitor tracking or real children’s drawings.
+
+**Quiet discoveries.** A butterfly lands on a summer bloom, a ladybug travels a nearby leaf, a bird briefly rests on a branch, a loose leaf tumbles over the drive, or a curtain moves behind glass. Tie each to a real anchor, visible distance, time, season and quality tier. Give each a resting state and a cooldown. Allow quiet intervals. Prevent simultaneous competing events and repeated triggers from reversing scroll. Avoid motion under reduced-motion preferences. These are decorative, never interactive obligations. They cannot delay login.
+
+## 08 · Authoring and runtime contract
+
+**Preferred approach** — Blender authors form, surface detail and named attachment points. A deterministic offline export supplies the existing handwritten WebGL2 renderer. TypeScript and shaders remain responsible for the live world. No runtime Blender dependency, general-purpose model loader, engine rewrite or video. The following is the proposed pipeline to validate in Phase 1.
+
+### Authoring
+
+- Record the installed Blender version, export script revision, source location, build invocation and rights. Keep editable masters in an approved private location outside the public bundle. Preserve an accessible editable source and regeneration instructions for the next builder. Never rely solely on local absolute paths.
+- Organize named collections for shell, trim, door assembly, fixed porch, bay, interior, carport, terrain, maple wood, maple canopy, evergreens, garden, snow receivers, signs, anchors and review cameras. Separate exportable objects from authoring lights, cameras and references.
+- Use roughly one metre per existing unit. Suggested Blender convention maps (x, y, z) to runtime (x, z, −y). Validate with the front normal, door hinge, bay center and maple origin. Apply transforms consistently, preserve pivot coordinates and check winding after mirroring. Match camera projection rather than guessing a lens.
+- Use stable object identifiers and deterministic ordering. Preserve sharp edges and intentional split normals. Triangulate evaluated geometry. Remove invisible internal faces only after testing every angle and door state. Share repeated geometry where the measured renderer supports it.
+- Create a reproducible export manifest with schema version, mesh identifiers, bounds, counts, anchor positions, palette or material assignments, seasonal groups, source revision, output sizes and checksums. Export twice and compare. Reject invalid transforms, duplicate required anchors, nonfinite attributes, zero-area faces, unknown tags, broken indices and missing sources.
+
+### Runtime integration
+
+- Start with the existing SceneSpec and SceneBuffer. Current stride is 11 floats per vertex covering position 3, normal 3, color 3, tag 1 and variation 1. Indices are Uint16. The builder rejects more than **65,535 vertices per part or merged scene**. Count vertices after splitting normals and material boundaries. Collections alone do not remove this limit.
+- Fit the first export inside that contract. Prefer vertex color modulation for static contact depth where appropriate. The current layout has no general UV or separate AO channel. Never overwrite tag or variation to smuggle in new data. A new attribute, multi-buffer path or alternate index width requires an explicit design, tests and measured cost before adoption.
+- Map material roles to geometry.ts TAG constants by name. Preserve maple, canopy, snowCap, lawnSnow, roofSnow, window, photo, board, door, doorSign, builderSign, flag, porchGlass and shadow behavior. Maintain stable variation across exports and detail levels. Check shader and CPU bindings together.
+- Preserve door.hinge, porchLight, lettering board → doorSign → builderSign order, decal extents, leafBounds, particleBounds, light points, cameraAt, fog, parallax and all current anchor keys. Compare projections numerically and visually. Rebuild bulbs from exported branches and eaves. Never leave attachments at obsolete coordinates.
+- Validate version, length, counts and bounds before upload. Load only for the selected world. Keep pure scene construction deterministic. Reuse resources on navigation, cancel stale requests, dispose replaced GPU resources and restore after context loss. Do not create a second running host.
+- Keep the live builder intact during development. Register the candidate through a development-only entry using the existing lab or a development-only landing harness that exercises the real scroll and hotspots. No public preview switch, unapproved route or duplicate payload in production. Verify the output directory, including copied public assets. Keep candidate files out of public/ during isolation.
+- On candidate failure during development, report it visibly to the builder. Exercise the existing safe public fallback separately. Production must never strand a family behind a blank canvas or missing door. Present a release and rollback design before changing the production import. No silent fallback that conceals failed acceptance tests.
+
+## 09 · Performance and delivery
+
+| Measure | Existing contract |
+|---|---|
+| Entry script / entry CSS | 100.7 / 11.0 kB gzip |
+| WorldHost / other JS chunk | 23.4 / 61.8 kB gzip |
+| Layout shift with world on and off | CLS below 0.1 |
+| Physical iPhone Safari | Median target 16.7 ms, p95 at most 25 ms |
+| Desktop | Median target at most 8 ms. Record draw work and refresh-limited frame intervals separately. |
+
+The December 10 record of 22.22 kB gzip and earlier 36,026-vertex yard are historical. Remeasure before budgeting. The JavaScript limits do not establish a mesh or texture allowance. Propose separate initial and deferred transfer, decode time, GPU memory and draw-call budgets from measured evidence. Obtain approval before raising any cap. Never hide cost by moving data outside the budget script.
+
+**Cold start comes first.** Reproduce the reported mobile first-frame jump on the original walk. Capture navigation, script load, shader compilation, geometry creation, image decode, texture upload, first visible frame and first gesture. Separate cold and warm runs. Check slow load, immediate scroll and a rapid jump to the door. Fix the measured cause before scaling detail. No artificial delay, mandatory loader or visible detail swap.
+
+Keep near-camera silhouettes and door readability on every supported tier. Spend less first on rare decorative motion and particles, then distant detail and costly shadow refinements. Stable lower-cost lighting must retain time and season. Use hysteresis to prevent visible switching. Test any new governor behavior independently. Avoid per-frame allocations and repeated buffer uploads. Maintain reduced motion, tab visibility, context recovery and the plain choice.
+
+## 10 · Implementation sequence and stop gates
+
+Use the common checks in §11 at each phase. Every row ends with a review stop. Record evidence even when a gate remains open. Build real reusable work in the isolated candidate, never a throwaway demo.
+
+| Phase | Deliverable and primary files | Evidence required before advancing |
+|---|---|---|
+| 0 · Preserve and measure | Reconcile config, yard, camera, host and tests. Capture original reference set, production numbers, cold-start profile and asset inventory. Verify Blender availability, private source storage and preview isolation design. | Record exact revision and local changes, device matrix, baseline screenshots, first-frame findings, proposed asset allowances and outstanding approvals. No visual change. |
+| 1 · Prove the pipeline | Export the finished entrance corner including door, frame, plaque, hinge, fixed sconce, trim and a section of siding. Integrate only through the isolated harness. | Two identical exports, valid mesh and anchors, browser comparison at street and step, working door, measured asset cost, failure recovery and clean production artifact. Approve the visual standard before scaling. |
+| 2 · Light the corner | Compare contact shading, direct shadow, glass and dusk lighting in shaders.ts and renderer.ts using the real corner. | Same view at four lighting states, moving shade without baked ghosts, readable sign and measured device cost. Decide shadow method and verify mobile startup remediation. |
+| 3 · Finish architecture | Complete shell, roof, brickwork, shutters, bay exterior, carport and wall details. Align YARD_LAYOUT, decals, light points and snow surfaces. | All original camera views align. Verify snowy roof, sign faces, awning clearance, flag, carport and no clipping. |
+| 4 · Sculpt the maple | Bare wood first, then canopy, background trees, spruce and light routing. Update seasonal groups and bounds. | Compare bare winter, bud stage, full summer, scarlet autumn and partial fall. Verify snow seating, seasonal lights and moving shade. |
+| 5 · Grow the landscape | Terrain, steps, grass edges, beds, shrubs, flowers and melt masks. | Four garden states, continuous walk in both directions, unobstructed signs, cleared paths and no floating roots or snow. |
+| 6 · Open the home | Add shallow rooms, rainbow, reflections, curtain and entry reveal. Review door transition and fallback. | Verify open and closed windows independently of sunlight, missing photo, daylight and dark login using tap, click and keyboard. |
+| 7 · Compose the journey | Refine framing only where comparisons justify it. Add chalk, wind and quiet discoveries. | Five beats on desktop and phone, no hold, no competing movement, predictable chalk aging, reduced-motion pass. |
+| 7W · Bring in the weather | §06A in full: weather.ts, server module, lab parameter, sky, rain, snowfall, fog, wetness and wind. Mostly code, so Chris may authorize it any time after Phase 0. Recheck its look after Phases 2, 5 and 7. | W1 and W2 answered. Station confirmed from real readings. Every state reviewed at noon, dusk and night in two seasons. With no reading, output equals the pre-weather yard. Failure, stale and slow-response tests, no lightning, measured chunk size and phone frame time, nothing public in the production build. |
+| 8 · Review the year | Tune transitions with fixed lab dates and the real clock. Check lighting, materials, vegetation and motion together. | Complete §11 seasonal evidence, including boundary days, winter night and summer dusk. No unapproved calendar change. |
+| 9 · Qualify for release | Profile the complete candidate, optimize measured bottlenecks and run the full regression matrix. Compare a privately built release candidate with live defaults. | All budgets, cold/warm recordings, physical Safari, desktop, accessibility, fallback and isolation evidence. Document unresolved limitations. |
+| 10 · Owner review | Present matched old/new views and the working candidate, asset rights, QA results, release diff and recovery procedure. | Owner reviews on her phone. Record explicit acceptance and separate release authorization. No automatic production switch, commit or deployment. |
+
+## 11 · Verification protocol
+
+Run from the repository root. Use the checked-in toolchain. Inspect actual output and exit status. Record exact failing commands and distinguish browser infrastructure failures from app failures.
+
+~~~powershell
+git status --short
+git diff --check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run budget
+npm run test:e2e
+~~~
+
+Read untracked files directly because git diff omits them. Run npm run preview for built-output inspection. Use npm run dev for the lab. Playwright starts its own dev server on port 5199 and requires the existing local environment. Never print secrets. No suppressed warnings, weakened assertions or snapshot replacement to gain a pass. Only the two documented upstream zod annotation warnings are known exceptions.
+
+**Coverage map**
+
+- tests/world*.test.ts covers geometry, cameras, matrices, sky, clock, season, hours, particles, lights, decals, lifecycle, capabilities, mode, i18n, governor and yard contracts. Extend the relevant suites with export validation, stable groups, bounds, attachment transforms, chalk and any new quality logic.
+- e2e/engine.spec.ts, yard.spec.ts, landing.spec.ts, plain.spec.ts and switch.spec.ts cover the engine, yard, landing and alternatives. Run equivalent checks against the isolated candidate. A live-yard pass alone cannot certify it. Preserve meaningful probes when geometry changes. Document why any probe moves and show before/after evidence.
+- Use the development lab for repeatable state inspection, for example /__world-lab?scene=yard&layout=full&date=2026-12-15&minutes=1080&meter=1. Check lab parameters against lab/WorldLab.tsx. Use actual landing scroll for composition and navigation. Never expose debug controls in the public build.
+- Existing Playwright projects use Chromium desktop 1440 × 900 and Chromium phone 390 × 844 with touch and an iPhone user agent. Separately test a physical iPhone in Safari, portrait and landscape. Include narrow portrait, tablet and wide desktop. Record model, browser, OS, viewport, refresh rate, tier, build and cache state. WebKit automation is useful supplementary evidence.
+
+### Required visual evidence
+
+For each representative date below, capture matching original and candidate views at the street, driveway turn and doorstep on desktop and portrait phone. Use local solar times for dawn and dusk. Add 35% and 90% views for occlusion and motion issues. Review real scrolling as well as still images.
+
+| Eastern date | Time | Check |
+|---|---|---|
+| Mar 1 | Solar noon | Uneven melt, dormant bed, exposed wood and cleared walk |
+| Apr 25 | Morning | Blossom peak, emerging red leaves, garden growth and petals |
+| Jul 15 | Noon and after sunset | Burgundy canopy, layered shade, full bed, chalk and fireflies after dark |
+| Oct 15 | Late afternoon | Scarlet maple, warm background foliage and long shadows |
+| Nov 21 | Morning | Exposed forks, sparse canopy, dormant garden and fallen leaves |
+| Dec 15 | Dusk | Partial snow and lights following physical branches and trim |
+| Jan 15 | Predawn and noon | Full winter structure, no decorative lights, legible welcome and independent porch light |
+
+Test day before, on and after every §06 ramp endpoint, especially Dec 1, Jan 6–7 and Feb 15. Include leap day, year rollover, both DST changes and a suspended tab crossing midnight. Verify rising and falling values numerically. Check that the calendar does not replay a full year on scroll. Compare operational states at identical lighting in the lab. Exercise closure and early-close resolver tests without changing live records.
+
+**Weather evidence.** Capture every §06A state at the street and doorstep on desktop and portrait phone, at noon and after dark, on Jul 15 and Jan 15. Add rain on Nov 21 and Apr 25. Confirm both signs, the door and the rainbow are readable in the heaviest rain and thickest fog, and that the porch light stays off at an overcast noon. Test the 90-minute limit, DST, tab resume, a malformed response, an unknown condition, a timeout and a reading that arrives mid-walk. Automated tests use recorded real provider responses and never call the live service.
+
+### Interaction and resilience
+
+- Check direct visits, saved view choice, plain switch both ways, variant A, full B, route changes, back navigation, hard refresh, slow network, resize and fast reverse scrolling. Confirm one context and no accumulating event handlers or GPU buffers.
+- Check keyboard order, meaningful names, focus visibility, reduced motion, touch accuracy and ordinary page scrolling. Verify door hit area at multiple progress points and orientation changes. Confirm one activation reaches /login, no credentials needed. Verify the builder sign remains usable.
+- Exercise unavailable WebGL2, context loss and restoration, missing photo, corrupt or missing candidate asset, delayed fonts, cancellation during load and background/resume. Confirm useful fallback, readable lettering, no GL errors or unexplained console failures.
+- Compare original and upgraded timings under the same conditions. Record first visible frame, worst startup intervals, median, p95, sample count, draw work, geometry, calls, upload and memory estimates. Label estimates. Separate capped frames from rendering cost. Measure CLS, LCP and blocking time with world on and off. No invented readings or inferred physical-device results.
+- Store review evidence privately with revision, date, time, viewport, progress, tier and state in filenames. Record links or approved relative locations in the handoff. Keep traces containing session information out of Git.
+
+## 12 · Release and recovery
+
+**Separate from the live account until release.** Build and review only in the local development lab.
+
+- Do not touch the live Vercel project, its environment variables, the live Supabase project, auntiestykes.com or any family data. No migrations. Weather needs no database.
+- Treat .env.local as live credentials. Never print them, and never sign in or submit a form while testing the candidate.
+- Keep the weather handler in api/_lib/ during development. Add the public api/weather.ts route only in the authorized release, so an ordinary push cannot publish a new endpoint.
+- Production code must not request or supply weather before release. With no weather supplied, shared renderer and shader edits must reproduce today’s yard, proven by tests and matched captures.
+- Changes in shared files still ship with the next push to main. Each handoff must say plainly whether the working tree is safe to push or must wait. Only Chris commits and pushes. No branches.
+- If the owner needs a hosted preview on her phone, propose a separate project with no live credentials and wait for Chris’s approval.
+- Release adds one switch that turns weather off and returns the calendar-only yard without removing the upgrade.
+
+Before release, verify the candidate can replace only the selected yard implementation while retaining the same host, plain view, variant behavior and navigation. Validate a private production build with the intended import and version-matched assets. Confirm no lab, private source, debug flags or duplicate world downloads. Keep the previously verified production artifact and its matching assets available for recovery. Identify the exact last approved deployment and owner-controlled rollback action before cutover.
+
+Stop release for blank canvas, broken login, missing plain fallback, unreadable signage, incorrect seasonal or operational state, exposed private content, unexplained regressions or exceeded limits. If a problem appears after an authorized cutover, report the reproduction and affected devices immediately. The owner can restore the prior verified deployment and matching assets. Recheck landing, plain switch, door and calendar after restoration. Do not change backend state or delete the original implementation as a cleanup step.
+
+## 13 · Living handoff
+
+**Current phase** — Phase 1 built, waiting for Chris’s review of the look. **Next action** — Chris compares old and new in the lab, then approves the visual standard or asks for changes. Phase 2 is not authorized.
+
+**Revision 4 · 2026-12-28 · Phase 1, prove the pipeline**
+
+*Answers from Chris.* Blender 5.3 is installed on his PC. Source files live in the private folder AUNTIE 3D REMODLE on his Desktop, outside this repository. The allowances in Revision 3 are approved: up to 60,000 vertices and 300 kB for new artwork. The 40,000 test in tests/worldYard.test.ts guards the live yard and is unchanged until release. Not yet answered: the first-frame fix, an iPhone reading, W1 and W2.
+
+*Built.* The front door corner in Blender 5.3.1: six-panel door, casing, threshold, hinges, lockset, ribbon and bow, welcome sign, lantern, mailbox and flag, folded awning with scallops, ivy in leaves, bevelled step, and lapped siding across the whole front. Contact shade is baked per vertex into its own byte, never into tag or variation. The door group and the fixed porch do not shade each other, so an open door leaves no ghost.
+
+*Files.* New in src/world/candidate/: asset.ts, entrance.ts, load.ts, entrance.bin, entrance.manifest.json. New tests/worldCandidate.test.ts and e2e/candidate.spec.ts. Changed: lab/WorldLab.tsx (candidate=1 and walk=1), scripts/budgetCheck.ts and its test (the build check refuses the candidate in production). Source, scripts, export and review images are in the private folder, with a README covering regeneration and rights.
+
+*Format.* One binary, version 1: palette names and tag names in the header, 13 bytes per vertex plus indices. The decoder checks the version, lengths, counts, bounds, colors, tags and indices before returning. The existing renderer and shaders are unchanged.
+
+*Evidence.* Two exports are byte-identical, and so is one after rebuilding the .blend from scratch. sha256 5e783a72d907df974e511c81ab36647fac748304bde5d364bbd72c3cfbd93aea. 12,356 vertices, 199 kB, 84 kB gzip. The full yard with it is 46,094 vertices and 2.14 MB of mesh data, against 36,258 and 1.68 MB. No extra draw call. Decode about 3 ms and swap about 23 ms in Node on the test machine, not a phone.
+
+*Checks, Linux.* Lint, typecheck, test, build and budget exited 0. 413 of 413 unit tests passed. **The production build is byte-identical to a build of f0e420f.** Browser tests with software rendering: 103 of 106 passed. Two are the yard sign color check from Revision 3. One landing test timed out with two browsers sharing the machine and passed 3 of 3 alone. The full browser run came before a last style-class change to the lab’s failure message; lint, types, unit tests and build were rerun after it.
+
+*Design changes to approve.*
+- The awning is about 0.4 deeper than the live one. The live door swings through its own awning. The new one opens underneath it. At the final desktop view the awning is just above the frame.
+- The hinge moved to the door’s outside corner so the open door clears its casing.
+- The siding, first planned as a section, covers the whole front so old and new do not meet mid-wall. The carport side wall is still flat until Phase 3.
+
+*Known limits.* The open doorway is still a flat warm panel until Phase 6. Round bushes beside the new ivy now look plain, Phase 5. No sun shadows yet, Phase 2. Not measured on an iPhone or a real desktop GPU. The .blend was made and opened with the 5.3.1 module, not yet in the Blender app on Chris’s PC.
+
+*Safe to push?* Yes. Nothing visitors download changes. Leave the “Claude outputs” folder out of the commit.
+
+**Revision 3 · 2026-12-28 · Phase 0, preserve and measure**
+
+*State.* Revision f0e420f7538e522265f24c79ebbd72a56c693bcb. Measured in a separate clone with no .env.local and no route to Supabase. Files changed in the repository: this document, one row in WORLD-NUMBERS.md and one pointer in CLAUDE.md. No application code, asset, dependency or production change. The working tree is safe to push.
+
+*Checks, Linux, Node 22.24.0.* Lint, typecheck, test, build and budget all exited 0. 399 of 399 unit tests passed. Only the two known zod build warnings. Entry script 99.8 kB, entry CSS 11.0 kB (at its cap), WorldHost 22.5 kB of 23.4, largest other chunk 58.8 kB, all gzip.
+
+*Browser tests.* 92 tests with software-rendered Chromium 1243, not the 1255 build Playwright 1.65.2 expects. 78 passed on the first run. 14 failed, 12 of them because the test environment blocked the database address and web fonts. Those 12 passed with local stand-ins. **2 remain failing here:** “the yard sign shows pink letters” on desktop and phone. From the distant lab camera the lettering averages to dark purple, below the test’s pink threshold, even with Fraunces loaded. The lettering is crisp on the real walk. Whether this fails on Chris’s Windows GPU is unknown. The latest e2e results in the repository folder show a missing Playwright browser, in the one report inspected, not an app failure.
+
+*Cause of the first-frame jump: found.* The first frame is drawn before the scroll position reaches the host, so WorldHost falls back to spec.camera, the hero-card view at (13, 7, 38), then snaps to the walk start at (15, 1.75, 11.6). It happened in 5 of 5 production-build runs, desktop and phone, cold and warm, for 1 to 3 frames, while the canvas was fading in. Passing the current progress to the host before module.acquire in WorldWindow.tsx removed it in 5 of 5 runs of a scratch copy. That fix is not applied. Add a test that asserts the first drawn camera when it is.
+
+*Other startup work.* Straight after the first frame the main thread also uploads the 1287 × 1323 rainbow photo (29 to 147 ms here) and the 1024 × 1769 lettering (16 to 80 ms). Layout shift was 0 in all runs. These are software-rendering timings on a 2-core machine, useful for order and cause, **not** as device performance. The frame meter discards any gap of 250 ms or more, so ?meter=1 cannot show the worst startup stall.
+
+*Scene today.* 36,258 vertices, 13,330 triangles, 1.68 MB of mesh data in GPU buffers, 383 string-light points, up to 8 draw calls. **tests/worldYard.test.ts caps the yard at 40,000 vertices**, well below the 65,535 limit in §08. About 3,700 vertices are free before that test must change.
+
+*Reference set.* 90 captures: 9 dates and times from §11, five positions (0, 35, 60, 90, 100%), desktop 1440 × 900 and phone 390 × 844, motion frozen, real sign fonts, drawn camera checked before each shot. Delivered to Chris as a zip with the scripts that made them. Not in this public repository.
+
+*Baseline weaknesses to improve, seen in the captures.*
+- On the 390-pixel phone the opening view cuts off the start of “Auntie’s” on the yard sign.
+- In winter noon light, siding, roof and snow merge into flat white and the house loses its edges.
+- After dark the yard sign, builder sign and maple nearly disappear.
+
+*Discrepancies.*
+- The public landing never passes calendar events to the world. A closure or early close does not change the windows, although the resolver supports it.
+- If the settings request fails, public visitors see a “Could not load your data” message with the raw technical error over the yard.
+- AGENTS.md is older than CLAUDE.md. It still says parents can see attendance corrections, which contradicts the owner’s private-corrections rule. Where they differ, follow CLAUDE.md.
+
+*Proposed preview isolation.* Put candidate code and its exported mesh under src/world/candidate/, imported only by the development lab. Add a walk mode to the lab that uses the real scroll stage and door link. Add a candidate marker to FORBIDDEN_IN_DIST so the budget check fails if any of it reaches production. Keep nothing under public/.
+
+*Proposed allowances, not approved.* Up to 60,000 vertices in the single existing buffer, at most 300 kB transferred for the mesh, loaded only when the world is on, and at most two more draw calls. Today’s raw mesh arrays would be about 420 kB gzip, so the export must be compacted. Confirm against the Phase 1 corner before relying on these numbers.
+
+*Not done.* Physical iPhone Safari, real desktop GPU timing, tablet, landscape and Lighthouse. Blender could not be checked from here, only the project folder is connected.
+
+*Open items for Chris.* (1) Apply the first-frame fix to the live yard now, or hold it for the upgrade. (2) Is Blender installed, and which version. (3) A private folder outside this repository for Blender source files. (4) The isolation design and allowances above. (5) An iPhone ?meter=1 reading. (6) W1 and W2 in §06A, needed only for phase 7W.
+
+**Revision 2 · 2026-12-28** — Live weather added to the design at Chris’s request: new §06A, phase 7W, weather evidence in §11 and live-account separation in §12. The earlier rule against an imported weather service in §06 is replaced. The §01 rule on APIs now allows one read-only weather endpoint. Documentation only. No code, asset, dependency, account, environment or deployment change. No build or tests were run for this revision. The nearest weather station and a real provider response have not been verified and belong to phase 7W. W1 and W2 are open. Next action is unchanged: Phase 0, when authorized.
+
+**Revision 1 · 2026-12-28** — Blueprint written against the revision in §02. No Blender asset, new renderer behavior, preview route or implementation phase has been delivered. Existing production remains the reference. No design or asset budget increase approved.
+
+**Next authorized build task when requested** — Phase 0, preserve and measure. Begin with the working tree and baseline evidence. Investigate cold-start stutter before adding geometry. No need to redesign the creative direction. The exact exporter format, shadow method, private Blender source location and new asset budgets remain engineering decisions to validate.
+
+**Documentation-session measurements** — Current local build reported 100.1 kB entry script, 11.0 kB entry CSS and 22.6 kB WorldHost gzip rounded by the budget script. All passed. 399 unit tests passed. These are reference observations, not Phase 0 acceptance or physical Safari evidence.
+
+### How to append each handoff
+
+Keep prior entries. Update the current phase and next action at the top of this section. Each dated entry must state the following.
+
+1. Phase, revision, working-tree changes, exact files created, modified or deleted and any unrelated work left untouched.
+2. Visual decisions accepted, rejected or still under review. Include who approved changes to scope, caps or release.
+3. Blender source location, version, regeneration command, manifest, rights record and resulting asset sizes where applicable.
+4. Commands, exit codes, counts, warnings, browser failures, device evidence, missing checks and comparison against budgets.
+5. Links to matched views and timing evidence, remaining defects, recovery instructions and production status.
+6. One precise next action, its prerequisites and whether approval is pending. Stop after the named phase.
+
+**Final creative test** — From the curb it must be her home. On the walk it must feel like this particular day. At the door it must be easy to come inside.

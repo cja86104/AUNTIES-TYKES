@@ -37,3 +37,4 @@ source file's path here.
 | `src/world/scenes/yard.ts`, `e2e/yard.spec.ts` | new, 2026-12-04 | Chris Allen / Allen Code Co | The Yard, built from the T2.1 builders in the owner's palette |
 | `src/world/LandingWorld.tsx`, `useWorldMode.ts`, `useStageProgress.ts`, `src/components/HomeHero.tsx`, `e2e/landing.spec.ts` | new, 2026-12-05 | Chris Allen / Allen Code Co | HomeHero holds the approved hero text and photo, moved out of Home.tsx unchanged |
 | `src/world/texture.ts`, `decals.ts`, `PlainViewToggle.tsx`, `e2e/switch.spec.ts` | new, 2026-12-05 | Chris Allen / Allen Code Co | Sign lettering uses the Caveat font (SIL OFL) already on the landing |
+| `src/world/candidate/*`, `tests/worldCandidate.test.ts`, `e2e/candidate.spec.ts` | new, 2026-12-28 (blueprint Phase 1) | Chris Allen / Allen Code Co | The Blender entrance and its reader; lab only until release |

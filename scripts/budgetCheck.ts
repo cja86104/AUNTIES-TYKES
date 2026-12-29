@@ -25,8 +25,8 @@ export interface SizeRow {
   ok: boolean
 }
 
-/** Strings that must never reach a production build: the dev-only world lab. */
-export const FORBIDDEN_IN_DIST: readonly string[] = ['__world-lab', 'WORLD_LAB_HOOK']
+/** Strings that must never reach a production build: the dev-only world lab, and the Yard upgrade until it is released. */
+export const FORBIDDEN_IN_DIST: readonly string[] = ['__world-lab', 'WORLD_LAB_HOOK', 'tykes-world-candidate']
 
 /**
  * One row per file that a budget matches; the first matching budget wins and

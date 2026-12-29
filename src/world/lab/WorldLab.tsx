@@ -7,11 +7,16 @@
  * meter=1, page, flags (comma list set to 1, e.g. mailboxFlag), card=1 (the
  * landing's hero-card size), calibration=1 (the T2 engine scene instead of
  * the real one; read once per page load), texture=missing (a photo that
- * cannot load, so the porch wall must fall back to its palette color). It exposes the host's debug view on `window.__world` for the
+ * cannot load, so the porch wall must fall back to its palette color), candidate=1
+ * (the entrance modelled in Blender, blueprint Phase 1; read once per page load),
+ * walk=1 (the landing's real scroll walk and door, on a bare page). It exposes the host's debug view on `window.__world` for the
  * e2e tests and shows a frame-time readout with meter=1.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { loadEntrance } from '../candidate/load.ts'
+import { withEntrance } from '../candidate/entrance.ts'
+import type { EntranceAsset } from '../candidate/asset.ts'
 import { WORLD_STORAGE_KEY } from '../config.ts'
 import type { FrameStats } from '../frameMeter.ts'
 import { restCamera } from '../camera.ts'
@@ -19,6 +24,7 @@ import { calibrationScene } from '../scenes/calibration.ts'
 import { buildYard } from '../scenes/yard.ts'
 import type { EasternNow, Layout, OpenState, SceneId, Tier } from '../types.ts'
 import { configureWorld, hostDebug, registerScene, setWorldInputs } from '../WorldHost.ts'
+import { LandingStage } from '../LandingWorld.tsx'
 import WorldWindow from '../WorldWindow.tsx'
 
 /** The window property the e2e tests read. */
@@ -31,10 +37,19 @@ try {
 } catch {
   // Storage blocked: ?world=1 in the address works too.
 }
+// The Blender entrance: fetched before the world starts, so the first frame already has it.
+const candidate = new URLSearchParams(window.location.search).get('candidate') === '1'
+let entrance: EntranceAsset | null = null
+const entranceLoaded: Promise<void> = candidate
+  ? loadEntrance().then((asset) => {
+      entrance = asset
+    })
+  : Promise.resolve()
+
 const calibration = new URLSearchParams(window.location.search).get('calibration') === '1'
 registerScene('yard', ({ layout }) => {
   if (calibration) return calibrationScene()
-  const yard = buildYard(1)
+  const yard = entrance === null ? buildYard(1) : withEntrance(buildYard(1), entrance)
   return layout === 'strip' ? { ...yard, camera: restCamera('yard', 'strip') } : yard
 })
 // The office and cubby scenes arrive in T4 and T5; until then the lab shows the calibration scene for them.
@@ -62,7 +77,43 @@ function clockFrom(date: string | null, minutes: string | null): EasternNow | nu
   }
 }
 
+/** Holds the lab until the Blender entrance is in, and says plainly why if it cannot be. */
+function CandidateGate({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(!candidate)
+  const [failure, setFailure] = useState<string | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    entranceLoaded.then(
+      () => {
+        if (!cancelled) setReady(true)
+      },
+      (error: unknown) => {
+        if (!cancelled) setFailure(error instanceof Error ? error.message : String(error))
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  if (failure !== null) {
+    return (
+      <p role="alert" data-testid="candidate-failure" className="bg-white p-6 font-mono text-sm text-ink">
+        The Blender entrance did not load, so nothing is drawn. {failure}
+      </p>
+    )
+  }
+  return ready ? <>{children}</> : null
+}
+
 export default function WorldLab() {
+  return (
+    <CandidateGate>
+      <Lab />
+    </CandidateGate>
+  )
+}
+
+function Lab() {
   const [params] = useSearchParams()
   const scene = pick(params.get('scene'), SCENES, 'yard')
   const layout = pick(params.get('layout'), LAYOUTS, 'window')
@@ -101,6 +152,16 @@ export default function WorldLab() {
     const id = setInterval(() => setStats({ gap: debug.meter(), work: debug.work() }), 500)
     return () => clearInterval(id)
   }, [showMeter])
+
+  // The landing's own stage: its scroll, its hint and its door link.
+  if (params.get('walk') === '1') {
+    return (
+      <main>
+        <LandingStage />
+        <div className="h-screen bg-canvas" />
+      </main>
+    )
+  }
 
   const other = new URLSearchParams(params)
   other.set('page', page === '1' ? '2' : '1')

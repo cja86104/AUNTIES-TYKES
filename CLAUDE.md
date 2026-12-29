@@ -38,6 +38,13 @@ Tykes World (the 3D yard / office / cubby) is being built on the side under
 `src/world/`, off on every side until the owner approves it. Plan:
 `docs/superpowers/plans/2026-11-21-tykes-world.md`; spec beside it under
 `docs/superpowers/specs/`. Numbers live in `docs/WORLD-NUMBERS.md`.
+The landing's Yard is now on for visitors (`WORLD_DEFAULTS.landing`); admin and
+parent stay off. Its visual upgrade follows
+`docs/TYKES-WORLD-BLENDER-BLUEPRINT.md`: read §13 there first, and keep the
+upgrade out of production until release is approved. Its code and exported mesh
+stay in `src/world/candidate/`, which only the lab may import. Compare on the
+real walk with `/__world-lab?walk=1&candidate=1` and `/__world-lab?walk=1`. The
+Blender source is private and never goes in this repo.
 Preview on the landing with `/?world=1` (variant B, the walk-up, Chris's
 pick) or `/?world=1&variant=a` (the hero card); `WORLD_DEFAULTS` in `src/world/config.ts`
 keeps it off for everyone else. With the world off the landing's `main` must
