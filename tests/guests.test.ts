@@ -5,14 +5,18 @@
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { GuestDay, GuestPrivate } from '../src/types.ts'
+import type { GuestDay, GuestLog, GuestPrivate } from '../src/types.ts'
 import {
   describeGuestCorrection,
+  guestsForFamily,
+  guestLogPayload,
   guestMoney,
   guestPriceState,
   guestProblem,
   guestsNeedingAction,
   guestsOn,
+  incidentErrors,
+  newGuests,
   guestTimesMoved,
   parsePrice,
   type GuestTimes,
@@ -153,6 +157,71 @@ void describe('guestsNeedingAction', () => {
       guestsNeedingAction(guests, rows, TODAY).map((n) => [n.guest.id, n.need]),
       [['unpaid', 'unpaid'], ['unpriced', 'no-price'], ['left-open', 'no-check-out']],
     )
+  })
+})
+
+void describe('guestLogPayload', () => {
+  const blank = { meals: '', naps: '', potty: '', mood: '', activities: '', notes: '', attachments: [] }
+  const photo = { storagePath: 'admin/x/p.jpg', fileName: 'p.jpg', size: 1 }
+  void it('is null when nothing a family may see was filled in, so an incident alone never makes a log', () => {
+    assert.equal(guestLogPayload(blank), null)
+    assert.equal(guestLogPayload({ ...blank, meals: '  ', notes: '—', activities: '\n \n' }), null)
+  })
+  void it('keeps what was filled in and empties the rest', () => {
+    assert.deepEqual(guestLogPayload({ ...blank, meals: ' soup ', naps: '—', activities: 'Blocks\n\n Bikes ' }), {
+      ...blank,
+      meals: 'soup',
+      activities: ['Blocks', 'Bikes'],
+    })
+  })
+  void it('counts one photo as a log', () => {
+    assert.deepEqual(guestLogPayload({ ...blank, attachments: [photo] })?.attachments, [photo])
+  })
+})
+
+void describe('incidentErrors', () => {
+  const full = {
+    time: '10:00', location: 'Yard', description: 'Fell', injury: '', firstAid: '', witnessedBy: '', parentNotified: 'Called Dad',
+  }
+  void it('needs when, where, what and who was told; the rest is optional', () => {
+    assert.deepEqual(incidentErrors(full), {})
+    assert.deepEqual(Object.keys(incidentErrors({ ...full, time: '', location: ' ', description: '', parentNotified: '' })), [
+      'time', 'location', 'description', 'parentNotified',
+    ])
+  })
+})
+
+void describe('guestsForFamily', () => {
+  void it('lists only entries shared with that family, newest day first', () => {
+    const list = [
+      day('hidden'),
+      day('all', { visibleToParents: true, date: '2026-12-20' }),
+      day('ours', { visibleToParents: true, audienceFamilyIds: ['f1'] }),
+      day('theirs', { visibleToParents: true, audienceFamilyIds: ['f2'] }),
+      day('hidden-with-list', { audienceFamilyIds: ['f1'] }),
+    ]
+    assert.deepEqual(guestsForFamily(list, 'f1').map((g) => g.id), ['ours', 'all'])
+    assert.deepEqual(guestsForFamily(list, ''), [])
+  })
+})
+
+void describe('newGuests', () => {
+  const seen = '2026-12-29T12:00:00.000Z'
+  const before = '2026-12-29T11:00:00.000+00:00'
+  const after = '2026-12-29T13:00:00.000+00:00'
+  const log = (guestId: string, postedAt: string): GuestLog => ({
+    guestId, meals: 'x', naps: '', potty: '', mood: '', activities: [], notes: '', attachments: [], author: '', postedAt,
+  })
+  const ids = (sharedAt: string, logs: GuestLog[], seenAt: string | undefined) =>
+    newGuests([day('g', { visibleToParents: true, sharedAt })], logs, seenAt).map((g) => g.id)
+  void it('is new when never looked, shared since, or a log was posted since', () => {
+    assert.deepEqual(ids(before, [], undefined), ['g'])
+    assert.deepEqual(ids(after, [], seen), ['g'])
+    assert.deepEqual(ids(before, [log('g', after)], seen), ['g'])
+  })
+  void it('is not new once seen, and ignores another guest\'s log', () => {
+    assert.deepEqual(ids(before, [log('g', before)], seen), [])
+    assert.deepEqual(ids(before, [log('other', after)], seen), [])
   })
 })
 

@@ -17,26 +17,15 @@ import {
 import DailyLogCard from '../../components/DailyLogCard'
 import FileUploader from '../../components/FileUploader'
 import WeekPicker from '../../components/WeekPicker'
+import GuestLogsSection from '../../components/GuestLogsSection'
+import { MOOD_OPTIONS } from '../../data/moods'
 import { useStore } from '../../store/useStore'
 import { bytes, todayISO, fmtDate, isFilled, nowISO, nowTime, weekLabel } from '../../lib/helpers'
 import { weekStartOf, weeksWithItems } from '../../lib/weeks'
 import { removeDocumentFile } from '../../lib/storage'
 import { useSectionSeen } from '../../lib/unread'
 import { isEnrolled } from '../../lib/schedule'
-import type { DailyLog, Incident, LogAttachment, UploadedFileMeta } from '../../types'
-
-const moodOptions = [
-  'Cheerful',
-  'Sleepy but sweet',
-  'Busy & curious',
-  'Snuggly',
-  'Silly',
-  'Focused',
-  'Tender',
-  'Grumpy',
-  'Tired',
-  'Feeling sick',
-]
+import type { DailyLog, GuestDay, Incident, LogAttachment, UploadedFileMeta } from '../../types'
 
 interface LogForm {
   childId: string
@@ -106,9 +95,15 @@ const emptyForm: LogForm = {
   notes: '',
 }
 
+/** The tab that shows guests only. Child ids never look like this. */
+const GUESTS_TAB = 'guests'
+
 export default function AdminDailyLogs() {
   const children = useStore((s) => s.children)
   const dailyLogs = useStore((s) => s.dailyLogs)
+  const guestDays = useStore((s) => s.guestDays)
+  const guestLogs = useStore((s) => s.guestLogs)
+  const guestPrivate = useStore((s) => s.guestPrivate)
   const addDailyLog = useStore((s) => s.addDailyLog)
   const updateDailyLog = useStore((s) => s.updateDailyLog)
   const deleteDailyLog = useStore((s) => s.deleteDailyLog)
@@ -233,6 +228,27 @@ export default function AdminDailyLogs() {
         (week === thisWeek && incidentAcks.some((a) => a.logId === l.id && seen.isNew(a.acknowledgedAt))),
     )
   })()
+
+  /** Guests under the same week, date and search as the reports, newest day first. */
+  const guestsInScope = ((): GuestDay[] => {
+    const q = query.trim().toLowerCase()
+    const matches = (g: GuestDay): boolean => {
+      if (q) {
+        const log = guestLogs.find((l) => l.guestId === g.id)
+        const incidentText = guestPrivate.find((p) => p.guestId === g.id)?.incident?.description ?? ''
+        const text = [g.name, log?.meals, log?.naps, log?.potty, log?.mood, log?.notes, ...(log?.activities ?? []), incidentText]
+          .join(' ')
+          .toLowerCase()
+        return text.includes(q) && (dateFilter ? g.date === dateFilter : true)
+      }
+      if (dateFilter) return g.date === dateFilter
+      return week === thisWeek ? g.date === today : weekStartOf(g.date) === week
+    }
+    return guestDays
+      .filter(matches)
+      .sort((a, b) => (a.date === b.date ? (a.checkIn < b.checkIn ? -1 : 1) : a.date < b.date ? 1 : -1))
+  })()
+  const guestsOnly = childFilter === GUESTS_TAB
 
   const logs = inScope
     .filter((l) => (childFilter === 'all' ? true : l.childId === childFilter))
@@ -415,6 +431,7 @@ export default function AdminDailyLogs() {
       label: c.name.split(' ')[0] ?? c.name,
       count: inScope.filter((l) => l.childId === c.id).length,
     })),
+    ...(guestDays.length > 0 ? [{ value: GUESTS_TAB, label: 'Guests', count: guestsInScope.length }] : []),
   ]
 
   const filtersActive = Boolean(query || dateFilter || childFilter !== 'all')
@@ -459,7 +476,7 @@ export default function AdminDailyLogs() {
         }
       />
 
-      {dailyLogs.length > 0 && (
+      {(dailyLogs.length > 0 || guestDays.length > 0) && (
         <div className="mb-4">
           {searching ? (
             <p className="text-sm text-slate-500">
@@ -485,12 +502,14 @@ export default function AdminDailyLogs() {
             <X size={13} /> Clear filters
           </button>
         )}
-        <Badge tone="neutral">
-          {logs.length} {logs.length === 1 ? 'report' : 'reports'}
-        </Badge>
+        {!guestsOnly && (
+          <Badge tone="neutral">
+            {logs.length} {logs.length === 1 ? 'report' : 'reports'}
+          </Badge>
+        )}
       </div>
 
-      {logs.length === 0 ? (
+      {guestsOnly ? null : logs.length === 0 ? (
         dailyLogs.length === 0 ? (
           <EmptyState
             icon={NotebookPen}
@@ -572,6 +591,8 @@ export default function AdminDailyLogs() {
         </div>
       )}
 
+      {(guestsOnly || (childFilter === 'all' && guestsInScope.length > 0)) && <GuestLogsSection guests={guestsInScope} />}
+
       <Modal
         open={open}
         onClose={closeForm}
@@ -613,11 +634,11 @@ export default function AdminDailyLogs() {
             <Field label="Mood">
               <Select value={form.mood} onChange={set('mood')}>
                 <option value="">Not noted</option>
-                {moodOptions.map((m) => (
+                {MOOD_OPTIONS.map((m) => (
                   <option key={m}>{m}</option>
                 ))}
                 {/* A mood Ro wrote in its own words stays selectable, so saving does not change it. */}
-                {isFilled(form.mood) && !moodOptions.includes(form.mood) && <option>{form.mood}</option>}
+                {isFilled(form.mood) && !MOOD_OPTIONS.includes(form.mood) && <option>{form.mood}</option>}
               </Select>
             </Field>
             <Field label="Activities" hint="One per line.">

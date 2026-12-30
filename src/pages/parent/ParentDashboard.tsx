@@ -13,6 +13,7 @@ import {
   LogOut,
   Clock,
   AlertTriangle,
+  UserPlus,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import PageTransition from '../../components/PageTransition'
@@ -28,6 +29,7 @@ import {
 } from '../../components/ui'
 import DailyLogCard from '../../components/DailyLogCard'
 import IncidentAckStrip from '../../components/IncidentAckStrip'
+import { useNewGuests } from '../../components/ParentGuests'
 import { incidentsAwaitingAck, newScheduleChanges, newSchedulePlans } from '../../lib/unread'
 import { buildDayRoster, formatClock, formatDayBlocks, formatWeeklySchedule } from '../../lib/schedule'
 import { useStore } from '../../store/useStore'
@@ -36,7 +38,8 @@ import { ageLabel, fmtDate, fmtTime, money, todayISO } from '../../lib/helpers'
 
 export default function ParentDashboard() {
   const { t, i18n } = useTranslation()
-  const { user, activeKids, kids, outstanding, nextInvoice, announcements } = useFamilyScope()
+  const { user, activeKids, kids, outstanding, nextInvoice, announcements, guests } = useFamilyScope()
+  const freshGuests = useNewGuests(guests)
   const attendance = useStore((s) => s.attendance)
   const dailyLogs = useStore((s) => s.dailyLogs)
   const incidentAcks = useStore((s) => s.incidentAcks)
@@ -159,6 +162,23 @@ export default function ParentDashboard() {
           <div className="mt-3">
             <Button as={Link} to="/parent/calendar" size="sm" variant="outline">
               {t('dashboard.scheduleAlertCta')} <ArrowRight size={14} />
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {freshGuests.length > 0 && (
+        <Card className="mb-6 border-violet-200 bg-violet-50/70 p-5" role="status">
+          <p className="flex items-center gap-2 font-display text-base font-bold text-violet-900">
+            <UserPlus size={18} /> {t('dashboard.guestAlertTitle', { count: freshGuests.length })}
+          </p>
+          <p className="mt-1 text-sm text-violet-900/80">
+            {freshGuests.slice(0, 3).map((g) => g.name).join(', ')}
+            {freshGuests.length > 3 && '…'}
+          </p>
+          <div className="mt-3">
+            <Button as={Link} to="/parent/attendance" size="sm" variant="outline">
+              {t('dashboard.guestAlertCta')} <ArrowRight size={14} />
             </Button>
           </div>
         </Card>

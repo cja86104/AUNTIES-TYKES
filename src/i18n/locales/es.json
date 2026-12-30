@@ -92,7 +92,10 @@
     "formsDocuments": "Formularios y documentos",
     "latestAnnouncement": "Último aviso",
     "allAnnouncements": "Todos los avisos",
-    "balanceAmount": "Saldo {{amount}}"
+    "balanceAmount": "Saldo {{amount}}",
+    "guestAlertTitle_one": "Hay una novedad sobre un invitado para tu familia",
+    "guestAlertTitle_other": "Hay {{count}} novedades sobre invitados para tu familia",
+    "guestAlertCta": "Ver invitados"
   },
   "attendance": {
     "title": "Asistencia",
@@ -121,7 +124,15 @@
     "exportedToastTitle": "Asistencia exportada",
     "exportedToastDesc": "Se descargó my-attendance.csv.",
     "exportFailedTitle": "Error al exportar",
-    "exportFailedDesc": "Tu navegador bloqueó la descarga."
+    "exportFailedDesc": "Tu navegador bloqueó la descarga.",
+    "guestsTitle": "Invitados",
+    "guestsDesc": "Niños de visita que Auntie Melissa ha compartido con tu familia.",
+    "guestsNew_one": "Hay una novedad sobre un invitado",
+    "guestsNew_other": "Hay {{count}} novedades sobre invitados",
+    "guestsSee": "Ver invitados",
+    "guestReadLog": "Leer el reporte",
+    "guestHideLog": "Ocultar el reporte",
+    "guestsShowAll": "Ver los {{count}} invitados"
   },
   "billing": {
     "title": "Facturación",

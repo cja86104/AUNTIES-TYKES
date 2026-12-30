@@ -72,7 +72,7 @@
 - `readGuests` in `persist.ts` fails softly: if guests cannot be read, the rest of the app still loads and the owner gets a toast.
 - Billing and the dashboard open the same `GuestEditor`; they are `GuestBillingCard` and `GuestAlerts`.
 
-### Task 3: Daily logs
+### Task 3: Daily logs — DONE 2026-12-29 (awaiting Chris's review)
 
 **Files:**
 - Create: `src/components/GuestLogEditor.tsx`, `src/components/GuestLogCard.tsx`
@@ -81,20 +81,30 @@
 
 **Interfaces:** consumes Task 2 types; produces `saveGuestLog(guestId, log: GuestLogDraft|null, incident: Incident|null): Promise<boolean>` and pure `guestLogPayload(draft): GuestLogDraft|null` (null when every shared section is empty).
 
-- [ ] **Step 1: Failing tests:** an incident with no other section gives a null log; blank sections are dropped; one photo alone is a log.
-- [ ] **Step 2:** Implement. The existing composer and `DailyLogCard` are not modified; guest logs get a "Guests" tab and a New guest log button that picks from guests on file. Uploads reuse `FileUploader` with the staged/removed cleanup from `AdminDailyLogs`.
-- [ ] **Step 3:** The form says next to photos who will see them, and on the incident "Only you see this". Deleting a guest or log also removes its stored files.
-- [ ] **Step 4:** All checks. Stop for review.
+- [x] **Step 1: Failing tests:** an incident with no other section gives a null log; blank sections are dropped; one photo alone is a log.
+- [x] **Step 2:** Implement. The existing composer and `DailyLogCard` are not modified; guest logs get a "Guests" tab and a New guest log button that picks from guests on file. Uploads reuse `FileUploader` with the staged/removed cleanup from `AdminDailyLogs`.
+- [x] **Step 3:** The form says next to photos who will see them, and on the incident "Only you see this". Deleting a guest or log also removes its stored files.
+- [x] **Step 4:** All checks. Stop for review.
 
-### Task 4: Family side
+**Built differently from the plan:**
+- `DailyLogCard` gained one optional `name` prop, and `GuestLogCard` wraps it, so a guest's log looks exactly like a child's without copying the card. Task 4 passes no `incident`.
+- Guests with no log are listed with a Write log button on Daily logs and on Attendance, instead of a picker.
+- The mood list moved to `src/data/moods.ts` so both forms share it.
+- Fixed on the way: two or more photos on any report made the page scroll sideways on a phone (`min-w-0` on the card).
+
+### Task 4: Family side — DONE 2026-12-29 (awaiting Chris's review)
 
 **Files:** Create `src/components/ParentGuestCard.tsx`; modify `src/pages/parent/ParentAttendance.tsx`, `src/pages/parent/ParentDashboard.tsx`, `src/lib/unread.ts`, `src/i18n/locales/{en,es,vi}.json`; tests `tests/guests.test.ts`, `tests/guestPrivacy.test.ts`
 
 **Interfaces:** `newGuests(guests, logs, seenAt)` in `src/lib/unread.ts`: new when `sharedAt` or the log's post time is after `seenAt`. `UnreadCounts.attendance` returns it for parents and stays 0 for the owner.
 
-- [ ] **Step 1: Failing tests:** `newGuests` cases (never opened, shared since, log posted since, neither); source guard that no file in `src/pages/parent` or `ParentGuestCard.tsx` mentions `guestPrivate`, `guestCorrections`, `incident` for a guest, or a price.
-- [ ] **Step 2:** Implement: name, date, times, note, log, New pill. The section is absent when nothing is shared.
-- [ ] **Step 3:** All checks, including `tests/i18nParity.test.ts` and `tests/privateCorrections.test.ts`. Stop for review.
+- [x] **Step 1: Failing tests:** `newGuests` cases (never opened, shared since, log posted since, neither); source guard that no file in `src/pages/parent` or `ParentGuestCard.tsx` mentions `guestPrivate`, `guestCorrections`, `incident` for a guest, or a price.
+- [x] **Step 2:** Implement: name, date, times, note, log, New pill. The section is absent when nothing is shared.
+- [x] **Step 3:** All checks, including `tests/i18nParity.test.ts` and `tests/privateCorrections.test.ts`. Stop for review.
+
+**Built differently from the plan:**
+- The component is `ParentGuests.tsx` (notice, list and dashboard hook). `newGuests` and `guestsForFamily` live in `src/lib/guests.ts`, where they can be tested; `useFamilyScope` exposes `guests`.
+- A log is folded away until the parent taps Read the log, so photos download only when wanted.
 
 ### Task 5: Ro, guide and docs
 

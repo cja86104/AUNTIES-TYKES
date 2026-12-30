@@ -258,6 +258,9 @@ export interface GuestLog {
   postedAt: string
 }
 
+/** The part of a guest's log the owner writes. */
+export type GuestLogDraft = Omit<GuestLog, 'guestId' | 'author' | 'postedAt'>
+
 /** The owner's own details about a guest. Never sent to a family. */
 export interface GuestPrivate {
   guestId: string

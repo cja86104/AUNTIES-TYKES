@@ -12,6 +12,7 @@
 import type {
   Contact,
   EnrollmentChildDraft,
+  GuestLogDraft,
   Incident,
   LineItem,
   LogAttachment,
@@ -240,6 +241,7 @@ export type GuestJson = {
   visible: boolean
   audience: string[] | null
 }
+export type GuestLogJson = GuestLogDraft & { author: string }
 export type GuestPrivateJson = {
   allergies: string
   emergencyName: string
@@ -603,6 +605,11 @@ export type Database = {
           p_reason: string
         }
         Returns: number
+      }
+      /** Migration 0032. Owner only. Null log = no log for families; the incident goes to guest_private. */
+      save_guest_log: {
+        Args: { p_guest_id: string; p_log: GuestLogJson | null; p_incident: Incident | null }
+        Returns: undefined
       }
     }
     Enums: {

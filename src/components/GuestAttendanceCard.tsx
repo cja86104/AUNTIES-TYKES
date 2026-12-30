@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Clock, Eye, EyeOff, LogOut, Pencil, Trash2, UserPlus } from 'lucide-react'
+import { Clock, Eye, EyeOff, LogOut, NotebookPen, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { Avatar, Badge, Button, Card, Modal } from './ui'
+import GuestLogEditor from './GuestLogEditor'
 import GuestPriceBadge from './GuestPriceBadge'
 import { useStore } from '../store/useStore'
 import { audienceLabel } from '../lib/documentAudience'
@@ -12,11 +13,13 @@ import type { GuestDay } from '../types'
 export default function GuestAttendanceCard({ date, onEdit }: { date: string; onEdit: (guest: GuestDay) => void }) {
   const guestDays = useStore((s) => s.guestDays)
   const guestPrivate = useStore((s) => s.guestPrivate)
+  const guestLogs = useStore((s) => s.guestLogs)
   const families = useStore((s) => s.families)
   const checkOutGuest = useStore((s) => s.checkOutGuest)
   const deleteGuest = useStore((s) => s.deleteGuest)
   const pushToast = useStore((s) => s.pushToast)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [writing, setWriting] = useState<GuestDay | null>(null)
   const [confirming, setConfirming] = useState<GuestDay | null>(null)
 
   const guests = useMemo(() => guestsOn(guestDays, date), [guestDays, date])
@@ -52,6 +55,7 @@ export default function GuestAttendanceCard({ date, onEdit }: { date: string; on
       <ul className="divide-y divide-slate-100">
         {guests.map((guest) => {
           const details = guestPrivate.find((p) => p.guestId === guest.id)
+          const hasLog = guestLogs.some((l) => l.guestId === guest.id) || details?.incident != null
           return (
             <li key={guest.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
               <div className="flex min-w-[10rem] flex-1 items-center gap-3">
@@ -93,6 +97,9 @@ export default function GuestAttendanceCard({ date, onEdit }: { date: string; on
                 <Button size="sm" variant="ghost" aria-label={`Edit guest ${guest.name}`} onClick={() => onEdit(guest)}>
                   <Pencil size={14} /> Edit
                 </Button>
+                <Button size="sm" variant="ghost" aria-label={`${hasLog ? 'Edit' : 'Write'} log for ${guest.name}`} onClick={() => setWriting(guest)}>
+                  <NotebookPen size={14} /> {hasLog ? 'Edit log' : 'Write log'}
+                </Button>
                 <Button size="sm" variant="ghost" aria-label={`Delete guest ${guest.name}`} onClick={() => setConfirming(guest)}>
                   <Trash2 size={14} />
                 </Button>
@@ -101,6 +108,8 @@ export default function GuestAttendanceCard({ date, onEdit }: { date: string; on
           )
         })}
       </ul>
+
+      {writing && <GuestLogEditor key={writing.id} guest={writing} onClose={() => setWriting(null)} />}
 
       <Modal
         open={confirming !== null}

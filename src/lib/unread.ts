@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore'
 import type { SectionName } from './database.types'
 import { documentNewAt, documentsForFamily } from './documentAudience'
+import { guestsForFamily, newGuests } from './guests'
 import { todayISO } from './helpers'
 import { RO_GUIDE_UPDATED_AT } from '../data/roGuide'
 import type {
@@ -194,9 +195,10 @@ export interface UnreadCounts {
    */
   calendar: number
   /**
-   * Always 0. It used to count corrections for parents; corrections are now
-   * the owner's private record (owner request, 2026-12-17), so families are
-   * never told. Kept so the parent nav's badge wiring stays type-safe.
+   * Parent only: drop-in guests shared with their family, or given a log,
+   * since they last opened Attendance. Always 0 for the owner, who adds them.
+   * It never counts corrected times: those are the owner's private record
+   * (owner request, 2026-12-17), so families are never told.
    */
   attendance: number
   /**
@@ -228,6 +230,8 @@ export function useUnreadCounts(): UnreadCounts {
   const leads = useStore((s) => s.leads)
   const scheduleChanges = useStore((s) => s.scheduleChanges)
   const schedulePlans = useStore((s) => s.schedulePlans)
+  const guestDays = useStore((s) => s.guestDays)
+  const guestLogs = useStore((s) => s.guestLogs)
 
   if (!user) {
     return { documents: 0, messages: 0, enrollments: 0, dailyReports: 0, inquiries: 0, calendar: 0, attendance: 0, roGuide: 0 }
@@ -277,8 +281,7 @@ export function useUnreadCounts(): UnreadCounts {
         sectionViews.schedule_changes,
         todayISO(),
       ).length,
-    // Corrections are the owner's private record: families are never told.
-    attendance: 0,
+    attendance: newGuests(guestsForFamily(guestDays, familyId), guestLogs, sectionViews.guests).length,
     roGuide: 0,
   }
 }

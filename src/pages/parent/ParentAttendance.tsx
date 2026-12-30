@@ -15,6 +15,7 @@ import {
   Tabs,
   statusTone,
 } from '../../components/ui'
+import ParentGuests from '../../components/ParentGuests'
 import { useStore } from '../../store/useStore'
 import { useFamilyScope } from '../../lib/useFamilyScope'
 import { fmtDate, fmtTime } from '../../lib/helpers'
@@ -39,7 +40,7 @@ function hoursLabel(mins: number | null): string {
 
 export default function ParentAttendance() {
   const { t } = useTranslation()
-  const { kids } = useFamilyScope()
+  const { kids, guests } = useFamilyScope()
   const attendance = useStore((s) => s.attendance)
   const attendanceVisits = useStore((s) => s.attendanceVisits)
   const pushToast = useStore((s) => s.pushToast)
@@ -149,109 +150,111 @@ export default function ParentAttendance() {
         }
       />
 
-      <div className="grid gap-5 sm:grid-cols-3">
-        <StatCard icon={ClipboardCheck} label={t('attendance.statDaysAttended')} value={presentDays} sub={t('attendance.statDaysAttendedSub')} tone="green" />
-        <StatCard icon={UserX} label={t('attendance.statDaysAbsent')} value={absentDays} sub={t('attendance.statDaysAbsentSub')} tone="rose" />
-        <StatCard icon={Clock} label={t('attendance.statAvgDay')} value={hoursLabel(avgMinutes)} sub={t('attendance.statAvgDaySub')} tone="blue" />
-      </div>
+      <ParentGuests guests={guests} fromDate={fromDate} toDate={toDate}>
+        <div className="grid gap-5 sm:grid-cols-3">
+          <StatCard icon={ClipboardCheck} label={t('attendance.statDaysAttended')} value={presentDays} sub={t('attendance.statDaysAttendedSub')} tone="green" />
+          <StatCard icon={UserX} label={t('attendance.statDaysAbsent')} value={absentDays} sub={t('attendance.statDaysAbsentSub')} tone="rose" />
+          <StatCard icon={Clock} label={t('attendance.statAvgDay')} value={hoursLabel(avgMinutes)} sub={t('attendance.statAvgDaySub')} tone="blue" />
+        </div>
 
-      <div className="mb-6 mt-6 flex flex-wrap items-center gap-3">
-        <Tabs tabs={tabs} value={childFilter} onChange={setChildFilter} />
-        {filtersActive && (
-          <button
-            onClick={() => {
-              setChildFilter('all')
-              setFromDate('')
-              setToDate('')
-            }}
-            className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
-          >
-            {t('attendance.clearFilters')}
-          </button>
+        <div className="mb-6 mt-6 flex flex-wrap items-center gap-3">
+          <Tabs tabs={tabs} value={childFilter} onChange={setChildFilter} />
+          {filtersActive && (
+            <button
+              onClick={() => {
+                setChildFilter('all')
+                setFromDate('')
+                setToDate('')
+              }}
+              className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+            >
+              {t('attendance.clearFilters')}
+            </button>
+          )}
+        </div>
+
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={CalendarDays}
+            title={filtersActive ? t('attendance.noMatchTitle') : t('attendance.noRecordsTitle')}
+            description={
+              filtersActive
+                ? t('attendance.noMatchDesc')
+                : t('attendance.noRecordsDesc')
+            }
+            action={
+              filtersActive ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setChildFilter('all')
+                    setFromDate('')
+                    setToDate('')
+                  }}
+                >
+                  {t('attendance.clearFilters')}
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <th className="px-5 py-3">{t('attendance.colChild')}</th>
+                    <th className="px-5 py-3">{t('attendance.colDate')}</th>
+                    <th className="px-5 py-3">{t('attendance.colDroppedOff')}</th>
+                    <th className="px-5 py-3">{t('attendance.colPickedUp')}</th>
+                    <th className="px-5 py-3">{t('attendance.colHours')}</th>
+                    <th className="px-5 py-3">{t('attendance.colStatus')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rows.map((r, i) => {
+                    const kid = kids.find((k) => k.id === r.childId)
+                    const visits = visitsFor(r)
+                    return (
+                      <motion.tr
+                        key={r.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(i * 0.02, 0.25) }}
+                        className="transition hover:bg-slate-50/70"
+                      >
+                        <td className="px-5 py-3.5">
+                          <span className="flex items-center gap-2.5">
+                            <Avatar name={kid?.name ?? 'Child'} hue={kid?.hue} size="sm" />
+                            <span className="font-semibold text-slate-800">{childName(r.childId)}</span>
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">{fmtDate(r.date, 'EEE, MMM d')}</td>
+                        {/* One line per visit, so a split day shows both drop-offs and both pickups. */}
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {visits.length > 0
+                            ? visits.map((v) => <span key={v.id} className="block">{fmtTime(v.checkIn)}</span>)
+                            : r.checkIn ? fmtTime(r.checkIn) : '—'}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {visits.length > 0
+                            ? visits.map((v) => <span key={v.id} className="block">{v.checkOut ? fmtTime(v.checkOut) : '—'}</span>)
+                            : r.checkOut ? fmtTime(r.checkOut) : '—'}
+                        </td>
+                        <td className="px-5 py-3.5 font-semibold text-slate-800">{hoursLabel(minutesFor(r))}</td>
+                        <td className="px-5 py-3.5">
+                          <Badge tone={statusTone(r.status)}>{t(`status.${r.status}`)}</Badge>
+                          {r.note && <p className="mt-0.5 text-xs italic text-slate-400">{r.note}</p>}
+                        </td>
+                      </motion.tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         )}
-      </div>
-
-      {rows.length === 0 ? (
-        <EmptyState
-          icon={CalendarDays}
-          title={filtersActive ? t('attendance.noMatchTitle') : t('attendance.noRecordsTitle')}
-          description={
-            filtersActive
-              ? t('attendance.noMatchDesc')
-              : t('attendance.noRecordsDesc')
-          }
-          action={
-            filtersActive ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setChildFilter('all')
-                  setFromDate('')
-                  setToDate('')
-                }}
-              >
-                {t('attendance.clearFilters')}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
-                  <th className="px-5 py-3">{t('attendance.colChild')}</th>
-                  <th className="px-5 py-3">{t('attendance.colDate')}</th>
-                  <th className="px-5 py-3">{t('attendance.colDroppedOff')}</th>
-                  <th className="px-5 py-3">{t('attendance.colPickedUp')}</th>
-                  <th className="px-5 py-3">{t('attendance.colHours')}</th>
-                  <th className="px-5 py-3">{t('attendance.colStatus')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((r, i) => {
-                  const kid = kids.find((k) => k.id === r.childId)
-                  const visits = visitsFor(r)
-                  return (
-                    <motion.tr
-                      key={r.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: Math.min(i * 0.02, 0.25) }}
-                      className="transition hover:bg-slate-50/70"
-                    >
-                      <td className="px-5 py-3.5">
-                        <span className="flex items-center gap-2.5">
-                          <Avatar name={kid?.name ?? 'Child'} hue={kid?.hue} size="sm" />
-                          <span className="font-semibold text-slate-800">{childName(r.childId)}</span>
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-600">{fmtDate(r.date, 'EEE, MMM d')}</td>
-                      {/* One line per visit, so a split day shows both drop-offs and both pickups. */}
-                      <td className="px-5 py-3.5 text-slate-600">
-                        {visits.length > 0
-                          ? visits.map((v) => <span key={v.id} className="block">{fmtTime(v.checkIn)}</span>)
-                          : r.checkIn ? fmtTime(r.checkIn) : '—'}
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-600">
-                        {visits.length > 0
-                          ? visits.map((v) => <span key={v.id} className="block">{v.checkOut ? fmtTime(v.checkOut) : '—'}</span>)
-                          : r.checkOut ? fmtTime(r.checkOut) : '—'}
-                      </td>
-                      <td className="px-5 py-3.5 font-semibold text-slate-800">{hoursLabel(minutesFor(r))}</td>
-                      <td className="px-5 py-3.5">
-                        <Badge tone={statusTone(r.status)}>{t(`status.${r.status}`)}</Badge>
-                        {r.note && <p className="mt-0.5 text-xs italic text-slate-400">{r.note}</p>}
-                      </td>
-                    </motion.tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+      </ParentGuests>
     </PageTransition>
   )
 }

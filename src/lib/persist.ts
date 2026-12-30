@@ -51,7 +51,7 @@ import {
   toGuestPrivate,
   toIncidentAck,
 } from './db'
-import type { CorrectionEntryJson, CorrectionVisitJson, GuestJson, GuestPrivateJson } from './database.types'
+import type { CorrectionEntryJson, CorrectionVisitJson, GuestJson, GuestLogJson, GuestPrivateJson } from './database.types'
 import type {
   Announcement,
   AttendanceCorrection,
@@ -66,6 +66,7 @@ import type {
   GuestDay,
   GuestLog,
   GuestPrivate,
+  Incident,
   IncidentAck,
   EnrollmentSubmission,
   Family,
@@ -442,6 +443,12 @@ export const persist = {
         p_reason: args.reason,
       }),
     ),
+
+  /** A guest's log and incident, together or not at all (migration 0032). */
+  guestLog: async (guestId: string, log: GuestLogJson | null, incident: Incident | null): Promise<void> => {
+    const { error } = await supabase.rpc('save_guest_log', { p_guest_id: guestId, p_log: log, p_incident: incident })
+    if (error) throw new SupabaseError(error.message)
+  },
 
   /** The guest's log, details and history go too: all are `on delete cascade`. */
   deleteGuest: (id: string) => run(supabase.from('guest_days').delete().eq('id', id).select()),

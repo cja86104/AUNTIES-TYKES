@@ -265,7 +265,8 @@ export default function GuestEditor({ guest, date, onClose }: GuestEditorProps) 
                 </p>
               )}
               <p className="text-xs text-slate-500">
-                They can see the name, day, times and note. They never see the price or anything in the private box.
+                They can see the name, day, times, note and daily log. They never see the price, an incident or anything in the
+                private box.
               </p>
             </>
           ) : (

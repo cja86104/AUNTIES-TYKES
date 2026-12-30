@@ -39,7 +39,9 @@ import type {
   GuestCorrection,
   GuestDay,
   GuestLog,
+  GuestLogDraft,
   GuestPrivate,
+  Incident,
   Invoice,
   Language,
   Lead,
@@ -221,6 +223,12 @@ export interface StoreState extends DataSlice {
   saveGuest: (input: SaveGuestInput) => Promise<boolean>
   /** Owner only: checks a guest who is here today out, now. */
   checkOutGuest: (id: string) => Promise<boolean>
+  /**
+   * Owner only: writes a guest's log and incident, replacing what was there.
+   * A null log leaves families nothing to see; both null removes the log.
+   * Waits for the database, like `saveGuest`.
+   */
+  saveGuestLog: (guestId: string, log: GuestLogDraft | null, incident: Incident | null) => Promise<boolean>
   /** Owner only: removes a guest with their log, price, history and stored files. */
   deleteGuest: (id: string) => Promise<boolean>
 
@@ -823,6 +831,24 @@ export const useStore = create<StoreState>()((set, get) => {
         details: null,
         reason: '',
       })
+    },
+    saveGuestLog: async (guestId, log, incident) => {
+      const state = get()
+      if (state.user?.role !== 'admin') return false
+      const author = state.user.name || state.settings.businessName
+      try {
+        await persist.guestLog(guestId, log && { ...log, author }, incident)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : ''
+        get().pushToast({
+          tone: 'error',
+          title: 'The guest log was not saved',
+          description: message.replace(/^save_guest_log: /, '') || 'Check your connection and try again.',
+        })
+        return false
+      }
+      await refreshAfterGuestWrite()
+      return true
     },
     deleteGuest: async (id) => {
       const state = get()

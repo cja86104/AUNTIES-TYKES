@@ -92,7 +92,10 @@
     "formsDocuments": "Biểu mẫu & tài liệu",
     "latestAnnouncement": "Thông báo mới nhất",
     "allAnnouncements": "Tất cả thông báo",
-    "balanceAmount": "Số dư {{amount}}"
+    "balanceAmount": "Số dư {{amount}}",
+    "guestAlertTitle_one": "Có một cập nhật mới về bé khách cho gia đình bạn",
+    "guestAlertTitle_other": "Có {{count}} cập nhật mới về các bé khách cho gia đình bạn",
+    "guestAlertCta": "Xem các bé khách"
   },
   "attendance": {
     "title": "Điểm danh",
@@ -121,7 +124,15 @@
     "exportedToastTitle": "Đã xuất dữ liệu điểm danh",
     "exportedToastDesc": "Đã tải my-attendance.csv.",
     "exportFailedTitle": "Xuất file thất bại",
-    "exportFailedDesc": "Trình duyệt của bạn đã chặn việc tải xuống."
+    "exportFailedDesc": "Trình duyệt của bạn đã chặn việc tải xuống.",
+    "guestsTitle": "Các bé khách",
+    "guestsDesc": "Các bé đến trong ngày mà Auntie Melissa đã chia sẻ với gia đình bạn.",
+    "guestsNew_one": "Có một cập nhật mới về bé khách",
+    "guestsNew_other": "Có {{count}} cập nhật mới về các bé khách",
+    "guestsSee": "Xem các bé khách",
+    "guestReadLog": "Đọc báo cáo",
+    "guestHideLog": "Ẩn báo cáo",
+    "guestsShowAll": "Xem tất cả {{count}} bé khách"
   },
   "billing": {
     "title": "Hóa đơn",

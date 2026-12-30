@@ -92,7 +92,10 @@
     "formsDocuments": "Forms & documents",
     "latestAnnouncement": "Latest announcement",
     "allAnnouncements": "All announcements",
-    "balanceAmount": "Balance {{amount}}"
+    "balanceAmount": "Balance {{amount}}",
+    "guestAlertTitle_one": "A new guest update for your family",
+    "guestAlertTitle_other": "{{count}} new guest updates for your family",
+    "guestAlertCta": "See guests"
   },
   "attendance": {
     "title": "Attendance",
@@ -121,7 +124,15 @@
     "exportedToastTitle": "Attendance exported",
     "exportedToastDesc": "my-attendance.csv downloaded.",
     "exportFailedTitle": "Export failed",
-    "exportFailedDesc": "Your browser blocked the download."
+    "exportFailedDesc": "Your browser blocked the download.",
+    "guestsTitle": "Guests",
+    "guestsDesc": "Drop-in visitors Auntie Melissa has shared with your family.",
+    "guestsNew_one": "A new guest update for you",
+    "guestsNew_other": "{{count}} new guest updates for you",
+    "guestsSee": "See guests",
+    "guestReadLog": "Read the log",
+    "guestHideLog": "Hide the log",
+    "guestsShowAll": "Show all {{count}} guests"
   },
   "billing": {
     "title": "Billing",

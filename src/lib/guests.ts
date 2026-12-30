@@ -7,7 +7,7 @@
  * database function `save_guest` enforces the shape again; the "future time"
  * and "open on a past day" rules live only here.
  */
-import type { GuestCorrection, GuestDay, GuestPrivate } from '../types'
+import type { GuestCorrection, GuestDay, GuestLog, GuestLogDraft, GuestPrivate, Incident, LogAttachment } from '../types'
 
 /** When a guest was here. Times are 24h `HH:mm`; null checkOut = still here. */
 export interface GuestTimes {
@@ -176,4 +176,84 @@ export function describeGuestCorrection(
   if (c.beforeIn !== c.afterIn) parts.push(`In ${fmtTime(c.beforeIn)} → ${fmtTime(c.afterIn)}`)
   if (c.beforeOut !== c.afterOut) parts.push(`Out ${out(c.beforeOut)} → ${out(c.afterOut)}`)
   return parts.join('; ')
+}
+
+/* ------------------------------- daily log -------------------------------- */
+
+/** The log form as typed: activities are one per line. */
+export interface GuestLogForm {
+  meals: string
+  naps: string
+  potty: string
+  mood: string
+  activities: string
+  notes: string
+  attachments: LogAttachment[]
+}
+
+/** Blank and a lone "—" both mean "nothing written", as on children's reports. */
+function written(value: string): string {
+  const text = value.trim()
+  return text === '—' ? '' : text
+}
+
+/**
+ * The part of a log a family may see, or null when none of it was filled in.
+ * An incident is deliberately not an argument: it is saved apart, for the owner
+ * only, and an incident on its own must not leave a log for families to find.
+ */
+export function guestLogPayload(form: GuestLogForm): GuestLogDraft | null {
+  const log: GuestLogDraft = {
+    meals: written(form.meals),
+    naps: written(form.naps),
+    potty: written(form.potty),
+    mood: written(form.mood),
+    activities: form.activities.split('\n').map(written).filter((line) => line !== ''),
+    notes: written(form.notes),
+    attachments: form.attachments,
+  }
+  const empty =
+    [log.meals, log.naps, log.potty, log.mood, log.notes].every((text) => text === '') &&
+    log.activities.length === 0 &&
+    log.attachments.length === 0
+  return empty ? null : log
+}
+
+/** The incident details she types; `recordedAt` is stamped on save. */
+export type IncidentForm = Omit<Incident, 'recordedAt'>
+
+/** What is still missing from an incident, by field. Same rules as on a child's report. */
+export function incidentErrors(incident: IncidentForm): Partial<Record<keyof IncidentForm, string>> {
+  const errors: Partial<Record<keyof IncidentForm, string>> = {}
+  if (!incident.time) errors.time = 'When did it happen?'
+  if (!incident.location.trim()) errors.location = 'Where did it happen?'
+  if (!incident.description.trim()) errors.description = 'Describe what happened'
+  if (!incident.parentNotified.trim()) errors.parentNotified = 'How and when was the parent told?'
+  return errors
+}
+
+/* ------------------------------ family side ------------------------------- */
+
+/**
+ * The guests one family may see, newest day first. The client side of
+ * `family_can_see` in migration 0032, which has already filtered the rows; the
+ * two must say the same thing.
+ */
+export function guestsForFamily(guests: readonly GuestDay[], familyId: string): GuestDay[] {
+  if (familyId === '') return []
+  return guests
+    .filter((g) => g.visibleToParents && (g.audienceFamilyIds === null || g.audienceFamilyIds.includes(familyId)))
+    .sort((a, b) => (a.date === b.date ? (a.checkIn < b.checkIn ? -1 : 1) : a.date < b.date ? 1 : -1))
+}
+
+/** Shared, or given a log, since the family last looked. Never looked = everything is new. */
+export function newGuests(
+  guests: readonly GuestDay[],
+  logs: readonly GuestLog[],
+  seenAt: string | undefined,
+): GuestDay[] {
+  if (seenAt === undefined) return [...guests]
+  return guests.filter(
+    (g) => (g.sharedAt ?? '') > seenAt || logs.some((log) => log.guestId === g.id && log.postedAt > seenAt),
+  )
 }

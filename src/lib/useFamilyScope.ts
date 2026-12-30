@@ -2,8 +2,9 @@ import { useMemo } from 'react'
 import { useStore } from '../store/useStore'
 import { invoiceBalance, invoiceStatus } from './helpers'
 import { documentsForFamily } from './documentAudience'
+import { guestsForFamily } from './guests'
 import { isEnrolled } from './schedule'
-import type { Announcement, Child, DocumentRecord, Family, Invoice, SessionUser } from '../types'
+import type { Announcement, Child, DocumentRecord, Family, GuestDay, Invoice, SessionUser } from '../types'
 
 export interface FamilyScope {
   user: SessionUser | null
@@ -22,6 +23,8 @@ export interface FamilyScope {
   announcements: Announcement[]
   /** Documents shared with parents, plus anything this family uploaded. */
   documents: DocumentRecord[]
+  /** Drop-in guests the owner shared with this family, newest day first. */
+  guests: GuestDay[]
 }
 
 /**
@@ -35,6 +38,7 @@ export function useFamilyScope(): FamilyScope {
   const allInvoices = useStore((s) => s.invoices)
   const allAnnouncements = useStore((s) => s.announcements)
   const allDocuments = useStore((s) => s.documents)
+  const allGuests = useStore((s) => s.guestDays)
 
   const familyId = user?.familyId ?? ''
 
@@ -64,6 +68,7 @@ export function useFamilyScope(): FamilyScope {
         .sort((a, b) => (a.date < b.date ? 1 : -1)),
       documents: documentsForFamily(allDocuments, familyId, user?.name)
         .sort((a, b) => (a.uploadedAt < b.uploadedAt ? 1 : -1)),
+      guests: guestsForFamily(allGuests, familyId),
     }
-  }, [user, familyId, families, children, allInvoices, allAnnouncements, allDocuments])
+  }, [user, familyId, families, children, allInvoices, allAnnouncements, allDocuments, allGuests])
 }

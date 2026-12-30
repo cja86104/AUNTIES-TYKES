@@ -178,6 +178,8 @@ function IncidentPanel({ incident, footer }: { incident: Incident; footer?: Reac
 export interface DailyLogCardProps {
   log: DailyLog
   child?: Child | undefined
+  /** Shown when there is no child record: a guest's name. */
+  name?: string
   index?: number
   actions?: ReactNode
   /**
@@ -189,13 +191,17 @@ export interface DailyLogCardProps {
   isNew?: boolean
 }
 
-export default function DailyLogCard({ log, child, index = 0, actions, incidentFooter, isNew = false }: DailyLogCardProps) {
+export default function DailyLogCard({ log, child, name, index = 0, actions, incidentFooter, isNew = false }: DailyLogCardProps) {
   const { t } = useTranslation()
   const activities = log.activities.filter(isFilled)
+  const shownName = child?.name ?? name ?? 'Child'
   const hasBody =
     isFilled(log.meals) || isFilled(log.naps) || isFilled(log.potty) || activities.length > 0 || isFilled(log.notes)
   return (
     <motion.div
+      // A grid item will not shrink below its content by default, so a row of
+      // photos widened the whole page on a phone instead of scrolling in place.
+      className="min-w-0"
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index * 0.05, 0.4), duration: 0.4 }}
@@ -203,9 +209,9 @@ export default function DailyLogCard({ log, child, index = 0, actions, incidentF
       <Card hover className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
           <div className="flex items-center gap-3">
-            <Avatar name={child?.name ?? 'Child'} hue={child?.hue} size="md" />
+            <Avatar name={shownName} hue={child?.hue} size="md" />
             <div>
-              <p className="font-display text-base font-bold text-slate-900">{child?.name ?? 'Child'}</p>
+              <p className="font-display text-base font-bold text-slate-900">{shownName}</p>
               <p className="text-xs text-slate-500">{fmtDay(log.date)}</p>
             </div>
           </div>
