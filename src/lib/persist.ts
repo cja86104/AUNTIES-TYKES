@@ -45,9 +45,13 @@ import {
   toAttendanceCorrection,
   toAttendanceVisit,
   toDailyLog,
+  toGuestCorrection,
+  toGuestDay,
+  toGuestLog,
+  toGuestPrivate,
   toIncidentAck,
 } from './db'
-import type { CorrectionEntryJson, CorrectionVisitJson } from './database.types'
+import type { CorrectionEntryJson, CorrectionVisitJson, GuestJson, GuestPrivateJson } from './database.types'
 import type {
   Announcement,
   AttendanceCorrection,
@@ -58,6 +62,10 @@ import type {
   DailyLog,
   DocumentAck,
   DocumentRecord,
+  GuestCorrection,
+  GuestDay,
+  GuestLog,
+  GuestPrivate,
   IncidentAck,
   EnrollmentSubmission,
   Family,
@@ -75,6 +83,14 @@ import type {
   WaitlistProspect,
 } from '../types'
 import type { PaymentRow, SectionName, ThreadMessageRow } from './database.types'
+
+/** Drop-in guests (migration 0032). A parent only receives entries shared with them, and never the last two. */
+export interface GuestData {
+  guestDays: GuestDay[]
+  guestLogs: GuestLog[]
+  guestPrivate: GuestPrivate[]
+  guestCorrections: GuestCorrection[]
+}
 
 /** Everything the store caches, as hydrated from the database. */
 export interface HydratedData {
@@ -100,6 +116,8 @@ export interface HydratedData {
   schedulePlans: SchedulePlan[]
   acknowledgements: DocumentAck[]
   incidentAcks: IncidentAck[]
+  /** An Error when guests could not be read: the store says so, and everything else still loads. */
+  guests: GuestData | Error
   /** Last time this person opened each section. Missing = never opened. */
   sectionViews: Partial<Record<SectionName, string>>
   settings: Settings | null
@@ -168,6 +186,30 @@ export async function restoreSession(): Promise<SessionUser | null> {
 
 /* ---------------------------------- read ---------------------------------- */
 
+/**
+ * Guests are read on their own, and a failure is returned rather than thrown:
+ * a problem with this one feature must not stop the owner or a family from
+ * opening the rest of the app. The store reports it.
+ */
+async function readGuests(): Promise<GuestData | Error> {
+  try {
+    const [days, logs, details, corrections] = await Promise.all([
+      run(supabase.from('guest_days').select('*')),
+      run(supabase.from('guest_logs').select('*')),
+      run(supabase.from('guest_private').select('*')),
+      run(supabase.from('guest_corrections').select('*').order('corrected_at', { ascending: true })),
+    ])
+    return {
+      guestDays: days.map(toGuestDay),
+      guestLogs: logs.map(toGuestLog),
+      guestPrivate: details.map(toGuestPrivate),
+      guestCorrections: corrections.map(toGuestCorrection),
+    }
+  } catch (error) {
+    return error instanceof Error ? error : new SupabaseError('Guests could not be read')
+  }
+}
+
 export async function hydrateAll(): Promise<HydratedData> {
   const [
     profiles,
@@ -191,6 +233,7 @@ export async function hydrateAll(): Promise<HydratedData> {
     calendarEvents,
     scheduleChanges,
     schedulePlans,
+    guests,
     sectionViews,
     settings,
   ] = await Promise.all([
@@ -218,6 +261,7 @@ export async function hydrateAll(): Promise<HydratedData> {
     run(supabase.from('calendar_events').select('*')),
     run(supabase.from('child_schedule_changes').select('*').order('date', { ascending: true })),
     run(supabase.from('child_schedule_plans').select('*').order('starts_on', { ascending: true })),
+    readGuests(),
     run(supabase.from('section_views').select('*')),
     supabase.from('settings').select('*').eq('id', 1).maybeSingle(),
   ])
@@ -249,6 +293,7 @@ export async function hydrateAll(): Promise<HydratedData> {
       acknowledgedAt: a.acknowledged_at,
     })),
     incidentAcks: incidentAcks.map(toIncidentAck),
+    guests,
     sectionViews: Object.fromEntries(sectionViews.map((v) => [v.section, v.seen_at])),
     settings: settings.data ? toSettings(settings.data) : null,
   }
@@ -375,6 +420,31 @@ export const persist = {
     })
     if (error) throw new SupabaseError(error.message)
   },
+
+  /**
+   * Adds (`expectedVersion` null) or edits one guest in a single transaction
+   * (migration 0032). Refused with `guest_changed` when the entry has been
+   * saved by someone else since it was read.
+   */
+  guest: (args: {
+    id: string
+    expectedVersion: number | null
+    guest: GuestJson
+    details: GuestPrivateJson | null
+    reason: string
+  }) =>
+    run(
+      supabase.rpc('save_guest', {
+        p_id: args.id,
+        p_expected_version: args.expectedVersion,
+        p_guest: args.guest,
+        p_private: args.details,
+        p_reason: args.reason,
+      }),
+    ),
+
+  /** The guest's log, details and history go too: all are `on delete cascade`. */
+  deleteGuest: (id: string) => run(supabase.from('guest_days').delete().eq('id', id).select()),
 
   dailyLog: (log: DailyLog, authorId: string | null) =>
     run(supabase.from('daily_logs').upsert(fromDailyLog(log, authorId)).select()),

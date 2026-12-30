@@ -217,6 +217,77 @@ export interface AttendanceCorrection {
   correctedAt: string
 }
 
+/* --------------------------------- guests --------------------------------- */
+
+/**
+ * A drop-in child who is not enrolled: one stay on one day (migration 0032).
+ * Linked to no family and no child. Families she shares it with receive this
+ * whole row, so nothing private may ever be added here.
+ */
+export interface GuestDay {
+  id: string
+  name: string
+  /** ISO date, yyyy-MM-dd */
+  date: string
+  /** 24h HH:mm */
+  checkIn: string
+  /** Null while the guest is still here. */
+  checkOut: string | null
+  note: string
+  /** False = only the owner. */
+  visibleToParents: boolean
+  /** Which families, when shared. `null` = every family. Never an empty array. */
+  audienceFamilyIds: string[] | null
+  /** When a family last gained access; null if never shared. */
+  sharedAt: string | null
+  /** Up by one on every save; a stale save is refused. */
+  version: number
+}
+
+/** A guest's daily log. Seen by the same families as the guest's day. */
+export interface GuestLog {
+  guestId: string
+  meals: string
+  naps: string
+  potty: string
+  mood: string
+  activities: string[]
+  notes: string
+  attachments: LogAttachment[]
+  author: string
+  postedAt: string
+}
+
+/** The owner's own details about a guest. Never sent to a family. */
+export interface GuestPrivate {
+  guestId: string
+  allergies: string
+  emergencyName: string
+  emergencyPhone: string
+  privateNote: string
+  incident: Incident | null
+  /** Null = no price typed yet, which is not the same as 0. */
+  amount: number | null
+  /** ISO date, yyyy-MM-dd; null = not paid. */
+  paidOn: string | null
+  paidMethod: string
+}
+
+/** One change to a guest's day or times. The owner's private record. */
+export interface GuestCorrection {
+  id: string
+  guestId: string
+  beforeDate: string
+  beforeIn: string
+  beforeOut: string | null
+  afterDate: string
+  afterIn: string
+  afterOut: string | null
+  reason: string
+  /** ISO timestamp */
+  correctedAt: string
+}
+
 /* ------------------------------- daily logs ------------------------------- */
 
 export interface LogPhoto {

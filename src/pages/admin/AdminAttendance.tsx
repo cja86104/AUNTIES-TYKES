@@ -14,16 +14,21 @@ import {
   Clock,
   HelpCircle,
   Pencil,
+  UserPlus,
 } from 'lucide-react'
 import PageTransition from '../../components/PageTransition'
 import AttendanceDayEditor, { type AttendanceDayTarget } from '../../components/AttendanceDayEditor'
+import GuestAttendanceCard from '../../components/GuestAttendanceCard'
+import GuestEditor from '../../components/GuestEditor'
 import { Card, Button, Badge, Avatar, Input, PageHeader, StatCard, EmptyState } from '../../components/ui'
 import { useStore } from '../../store/useStore'
 import { cx, fmtDate, fmtTime, todayISO, ageLabel } from '../../lib/helpers'
 import { buildDayRoster } from '../../lib/schedule'
 import { visitsOn } from '../../lib/visits'
+import { guestsOn } from '../../lib/guests'
 import { ConsoleDayText, ConsoleRosterBadge, consoleDayText } from '../../components/ScheduleSummary'
 import type { ConsoleRosterRow } from '../../components/ScheduleSummary'
+import type { GuestDay } from '../../types'
 
 type Group = 'main' | 'unscheduled' | 'notToday'
 
@@ -34,6 +39,7 @@ export default function AdminAttendance() {
   const scheduleChanges = useStore((s) => s.scheduleChanges)
   const schedulePlans = useStore((s) => s.schedulePlans)
   const calendarEvents = useStore((s) => s.calendarEvents)
+  const guestDays = useStore((s) => s.guestDays)
   const checkIn = useStore((s) => s.checkIn)
   const checkOut = useStore((s) => s.checkOut)
   const markAbsent = useStore((s) => s.markAbsent)
@@ -43,7 +49,11 @@ export default function AdminAttendance() {
   const [date, setDate] = useState(today)
   const [showNotToday, setShowNotToday] = useState(false)
   const [editing, setEditing] = useState<AttendanceDayTarget | null>(null)
+  /** The guest form: `guest` null adds a new one. */
+  const [guestForm, setGuestForm] = useState<{ guest: GuestDay | null } | null>(null)
   const isToday = date === today
+  const guests = useMemo(() => guestsOn(guestDays, date), [guestDays, date])
+  const guestsHere = isToday ? guests.filter((g) => g.checkOut === null).length : 0
 
   // Who is expected comes from the real schedules (src/lib/schedule.ts), the
   // same grouping the dashboard and Ro use, so the three can never disagree.
@@ -77,7 +87,18 @@ export default function AdminAttendance() {
           ].join(',')
         }),
       )
-      const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
+      const guestLines = guests.map((g) =>
+        [
+          quote(g.name),
+          date,
+          'Guest',
+          g.checkIn,
+          g.checkOut ?? '',
+          g.checkOut === null ? 'present' : 'checked-out',
+          quote(g.note),
+        ].join(','),
+      )
+      const blob = new Blob([[header, ...lines, ...guestLines].join('\n')], { type: 'text/csv;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -242,12 +263,15 @@ export default function AdminAttendance() {
             <Button variant="outline" onClick={exportCsv}>
               <Download size={16} /> Export CSV
             </Button>
+            <Button onClick={() => setGuestForm({ guest: null })}>
+              <UserPlus size={16} /> Add guest
+            </Button>
           </>
         }
       />
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={ClipboardCheck} label="Present now" value={counts.here} sub={fmtDate(date, 'EEEE, MMM d')} tone="green" />
+        <StatCard icon={ClipboardCheck} label="Present now" value={counts.here} sub={guestsHere > 0 ? `Plus ${guestsHere} ${guestsHere === 1 ? 'guest' : 'guests'}` : fmtDate(date, 'EEEE, MMM d')} tone="green" />
         <StatCard icon={LogOut} label="Checked out" value={counts.gone} sub="Left for the day" tone="blue" />
         <StatCard icon={UserX} label="Absent" value={counts.absent} sub="Called out or no-show" tone="rose" />
         <StatCard
@@ -322,6 +346,8 @@ export default function AdminAttendance() {
         )}
       </Card>
 
+      <GuestAttendanceCard date={date} onEdit={(guest) => setGuestForm({ guest })} />
+
       {roster.unscheduled.length > 0 && (
         <Card className="mt-6 overflow-hidden border-sunny/40">
           <div className="border-b border-slate-100 bg-sunny-tint/60 px-5 py-4">
@@ -364,6 +390,15 @@ export default function AdminAttendance() {
             </ul>
           )}
         </Card>
+      )}
+
+      {guestForm && (
+        <GuestEditor
+          key={guestForm.guest?.id ?? 'new'}
+          guest={guestForm.guest}
+          date={date}
+          onClose={() => setGuestForm(null)}
+        />
       )}
 
       {editing && (

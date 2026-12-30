@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - The app is live. New files where possible; edits to existing files are additions only.
-- Migration 0032 runs in Supabase **before** the app code is pushed: `hydrateAll` fails as a whole if a table it reads is missing.
+- Migration 0032 runs in Supabase **before** the app code is pushed.
 - No suppressions. `npm run lint`, `npm run typecheck`, `npm test` exit 0 with zero warnings after every task.
 - Chris commits and pushes. No branches, no commits. Stop for his review after every task.
 - A guest is never linked to a family, child, schedule or invoice.
@@ -43,9 +43,9 @@
 
 - [x] Migration and text guard written; `npm test` passes.
 - [x] Run in a throwaway Postgres after 0001–0031, twice, with 36 behavior checks as owner, two families and signed-out.
-- [ ] Chris runs 0032 in the Supabase SQL editor (before Task 2's code is pushed).
+- [x] Chris ran 0032 in the Supabase SQL editor (before Task 2's code is pushed).
 
-### Task 2: Attendance
+### Task 2: Attendance — DONE 2026-12-29 (awaiting Chris's review)
 
 **Files:**
 - Create: `src/lib/guests.ts` (pure, import-free), `src/components/GuestEditor.tsx`, `src/components/GuestAttendanceCard.tsx`
@@ -59,13 +59,18 @@
 - `guestMoney(guests, privates): { charged, paid, owed, unpriced }` (`unpriced` is a count).
 - Store: `guestDays`, `guestLogs`, `guestPrivate`, `guestCorrections`; `saveGuest(input): Promise<boolean>`, `checkOutGuest(id): Promise<boolean>`, `deleteGuest(id): Promise<boolean>`. These wait for the database before changing the screen, unlike `commit`, because `version` must be the real one. On `guest_changed`, re-hydrate and toast "This guest changed while you were editing. Reopen it to see the latest."
 
-- [ ] **Step 1: Failing tests** in `tests/guests.test.ts`: one per problem code; a valid open guest today returns null; `guestsOn` keeps two same-name entries; `guestMoney` over $55 paid, $40 unpaid and one null gives `{ charged: 95, paid: 55, owed: 40, unpriced: 1 }`; $0 counts as priced.
-- [ ] **Step 2:** `npm test` → FAIL (module missing).
-- [ ] **Step 3:** Write `src/lib/guests.ts`, then types, mappers, `persist` and store actions.
-- [ ] **Step 4:** `GuestEditor` (one modal for add and edit): name with a `datalist` of past names, date (max today), in, out / "Still here", note ("Families you share with see this"), `Only me` plus `FamilyAudiencePicker`, price, paid + method, and a "Private, only you" group; private reason and "Corrected before" when editing.
-- [ ] **Step 5:** `GuestAttendanceCard` under the main list: count badge, times, "Seen by", price state, Out / Edit / Delete with confirm. Add-guest button in the page header. "Present now" keeps counting children; guests here are named in its sub-line. CSV adds guest rows at the end with `Guest` in Scheduled; the existing columns do not change.
-- [ ] **Step 6:** Dashboard line for guests still here, unpaid or unpriced; Billing "Drop-in guests" card. Family invoice totals are not touched.
-- [ ] **Step 7:** `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Stop for review.
+- [x] **Step 1: Failing tests** in `tests/guests.test.ts`: one per problem code; a valid open guest today returns null; `guestsOn` keeps two same-name entries; `guestMoney` over $55 paid, $40 unpaid and one null gives `{ charged: 95, paid: 55, owed: 40, unpriced: 1 }`; $0 counts as priced.
+- [x] **Step 2:** `npm test` → FAIL (module missing).
+- [x] **Step 3:** Write `src/lib/guests.ts`, then types, mappers, `persist` and store actions.
+- [x] **Step 4:** `GuestEditor` (one modal for add and edit): name with a `datalist` of past names, date (max today), in, out / "Still here", note ("Families you share with see this"), `Only me` plus `FamilyAudiencePicker`, price, paid + method, and a "Private, only you" group; private reason and "Corrected before" when editing.
+- [x] **Step 5:** `GuestAttendanceCard` under the main list: count badge, times, "Seen by", price state, Out / Edit / Delete with confirm. Add-guest button in the page header. "Present now" keeps counting children; guests here are named in its sub-line. CSV adds guest rows at the end with `Guest` in Scheduled; the existing columns do not change.
+- [x] **Step 6:** Dashboard line for guests still here, unpaid or unpriced; Billing "Drop-in guests" card. Family invoice totals are not touched.
+- [x] **Step 7:** `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. Stop for review.
+
+**Built differently from the plan:**
+- Sharing is checked by the existing `normalizeAudience`, so `guestProblem` has no `no-families` code; prices are read by `parsePrice`.
+- `readGuests` in `persist.ts` fails softly: if guests cannot be read, the rest of the app still loads and the owner gets a toast.
+- Billing and the dashboard open the same `GuestEditor`; they are `GuestBillingCard` and `GuestAlerts`.
 
 ### Task 3: Daily logs
 

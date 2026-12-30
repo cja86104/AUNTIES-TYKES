@@ -31,6 +31,7 @@ import {
 import { useStore } from '../../store/useStore'
 import { buildCalendar } from '../../lib/calendar'
 import { buildDayRoster } from '../../lib/schedule'
+import GuestAlerts from '../../components/GuestAlerts'
 import { ConsoleDayText, ConsoleRosterBadge } from '../../components/ScheduleSummary'
 import type { CalendarEntryKind } from '../../lib/calendar'
 import { money, todayISO, fmtTime, fmtDate, invoiceBalance, invoiceStatus, sum } from '../../lib/helpers'
@@ -282,6 +283,9 @@ export default function AdminDashboard() {
             </Link>
           )}
         </Card>
+
+        {/* Guests: only when someone is here or something is left to do */}
+        <GuestAlerts />
 
         {/* Family Calendar */}
         <Card className="p-5">

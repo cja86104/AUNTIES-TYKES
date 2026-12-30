@@ -36,6 +36,7 @@ export type SectionName =
   | 'schedule_changes'
   | 'ro_guide'
   | 'attendance_corrections'
+  | 'guests'
 export type CalendarEventKindDb =
   | 'closure'
   | 'early_close'
@@ -170,6 +171,83 @@ export type CorrectionEntryJson = {
   afterOut: string | null
   beforeStatus: AttendanceStatusDb | null
   afterStatus: AttendanceStatusDb | null
+}
+
+/** Migration 0032. One guest, one stay, one day. A family it is shared with reads the whole row. */
+export type GuestDayRow = {
+  id: string
+  name: string
+  date: string
+  check_in: string
+  check_out: string | null
+  note: string
+  visible_to_parents: boolean
+  audience_family_ids: string[] | null
+  shared_at: string | null
+  version: number
+  created_at: string
+}
+
+/** Migration 0032. At most one per guest day. */
+export type GuestLogRow = {
+  guest_id: string
+  meals: string
+  naps: string
+  potty: string
+  mood: string
+  activities: string[]
+  notes: string
+  attachments: LogAttachment[]
+  author: string
+  created_at: string
+}
+
+/** Migration 0032. Owner only. */
+export type GuestPrivateRow = {
+  guest_id: string
+  allergies: string
+  emergency_name: string
+  emergency_phone: string
+  private_note: string
+  incident: Incident | null
+  amount: number | null
+  paid_on: string | null
+  paid_method: string
+}
+
+/** Migration 0032. Owner only. */
+export type GuestCorrectionRow = {
+  id: string
+  guest_id: string
+  before_date: string
+  before_in: string
+  before_out: string | null
+  after_date: string
+  after_in: string
+  after_out: string | null
+  reason: string
+  corrected_at: string
+  corrected_by_id: string | null
+}
+
+/** The shapes `save_guest` (0032) takes as jsonb. */
+export type GuestJson = {
+  name: string
+  date: string
+  checkIn: string
+  checkOut: string | null
+  note: string
+  visible: boolean
+  audience: string[] | null
+}
+export type GuestPrivateJson = {
+  allergies: string
+  emergencyName: string
+  emergencyPhone: string
+  privateNote: string
+  amount: number | null
+  paidOn: string | null
+  paidMethod: string
 }
 
 export type DailyLogRow = {
@@ -466,6 +544,10 @@ export type Database = {
       child_schedule_changes: Table<ChildScheduleChangeRow, 'id' | 'child_id' | 'date'>
       child_schedule_plans: Table<ChildSchedulePlanRow, 'id' | 'child_id' | 'starts_on' | 'schedule'>
       daily_logs: Table<DailyLogRow, 'child_id' | 'date'>
+      guest_days: Table<GuestDayRow, 'id' | 'name' | 'date' | 'check_in'>
+      guest_logs: Table<GuestLogRow, 'guest_id'>
+      guest_private: Table<GuestPrivateRow, 'guest_id'>
+      guest_corrections: Table<GuestCorrectionRow, 'id' | 'guest_id'>
       invoices: Table<InvoiceRow, 'family_id' | 'period' | 'due_date'>
       payments: Table<PaymentRow, 'invoice_id' | 'amount'>
       documents: Table<DocumentRow, 'title'>
@@ -510,6 +592,17 @@ export type Database = {
           p_corrections: CorrectionEntryJson[]
         }
         Returns: undefined
+      }
+      /** Migration 0032. Owner only. Adds or edits a guest in one transaction; returns the new version. */
+      save_guest: {
+        Args: {
+          p_id: string
+          p_expected_version: number | null
+          p_guest: GuestJson
+          p_private: GuestPrivateJson | null
+          p_reason: string
+        }
+        Returns: number
       }
     }
     Enums: {

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import PageTransition from '../../components/PageTransition'
 import { Badge, Button, Card, EmptyState, PageHeader, StatCard } from '../../components/ui'
+import GuestBillingCard from '../../components/GuestBillingCard'
 import { useStore } from '../../store/useStore'
 import { fmtDate, invoiceBalance, invoiceStatus, money, daysUntil } from '../../lib/helpers'
 import type { Payment } from '../../types'
@@ -207,6 +208,8 @@ export default function AdminBilling() {
           </Card>
         </div>
       </div>
+
+      <GuestBillingCard />
     </PageTransition>
   )
 }

@@ -19,6 +19,10 @@ import type {
   Child,
   DailyLog,
   DocumentRecord,
+  GuestCorrection,
+  GuestDay,
+  GuestLog,
+  GuestPrivate,
   IncidentAck,
   EnrollmentSubmission,
   Family,
@@ -45,6 +49,10 @@ import type {
   Database,
   DailyLogRow,
   DocumentRow,
+  GuestCorrectionRow,
+  GuestDayRow,
+  GuestLogRow,
+  GuestPrivateRow,
   IncidentAcknowledgementRow,
   EnrollmentRow,
   FamilyRow,
@@ -140,6 +148,65 @@ export function toAttendanceCorrection(row: AttendanceCorrectionRow): Attendance
     afterOut: hm(row.after_out),
     beforeStatus: row.before_status,
     afterStatus: row.after_status,
+    reason: row.reason,
+    correctedAt: row.corrected_at,
+  }
+}
+
+export function toGuestDay(row: GuestDayRow): GuestDay {
+  return {
+    id: row.id,
+    name: row.name,
+    date: row.date,
+    checkIn: row.check_in.slice(0, 5),
+    checkOut: hm(row.check_out),
+    note: row.note,
+    visibleToParents: row.visible_to_parents,
+    audienceFamilyIds: row.audience_family_ids,
+    sharedAt: row.shared_at,
+    version: row.version,
+  }
+}
+
+export function toGuestLog(row: GuestLogRow): GuestLog {
+  return {
+    guestId: row.guest_id,
+    meals: row.meals,
+    naps: row.naps,
+    potty: row.potty,
+    mood: row.mood,
+    activities: row.activities,
+    notes: row.notes,
+    attachments: row.attachments,
+    author: row.author,
+    postedAt: row.created_at,
+  }
+}
+
+export function toGuestPrivate(row: GuestPrivateRow): GuestPrivate {
+  return {
+    guestId: row.guest_id,
+    allergies: row.allergies,
+    emergencyName: row.emergency_name,
+    emergencyPhone: row.emergency_phone,
+    privateNote: row.private_note,
+    incident: row.incident,
+    amount: row.amount,
+    paidOn: row.paid_on,
+    paidMethod: row.paid_method,
+  }
+}
+
+export function toGuestCorrection(row: GuestCorrectionRow): GuestCorrection {
+  return {
+    id: row.id,
+    guestId: row.guest_id,
+    beforeDate: row.before_date,
+    beforeIn: row.before_in.slice(0, 5),
+    beforeOut: hm(row.before_out),
+    afterDate: row.after_date,
+    afterIn: row.after_in.slice(0, 5),
+    afterOut: hm(row.after_out),
     reason: row.reason,
     correctedAt: row.corrected_at,
   }

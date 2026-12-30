@@ -24,7 +24,7 @@ export interface InvoiceViewProps {
  * unreadable. Every option here is a payment taken outside the app: there is
  * no processor connected, so nothing in this component ever charges anyone.
  */
-const PAYMENT_METHODS = ['Check', 'Cash', 'Bank transfer', 'Zelle', 'Card (in person)', 'Other'] as const
+export const PAYMENT_METHODS = ['Check', 'Cash', 'Bank transfer', 'Zelle', 'Card (in person)', 'Other'] as const
 
 export default function InvoiceView({ invoice, family, backTo, mode = 'admin' }: InvoiceViewProps) {
   const { t } = useTranslation()
