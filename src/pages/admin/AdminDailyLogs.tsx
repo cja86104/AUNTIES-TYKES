@@ -21,7 +21,7 @@ import GuestLogEditor from '../../components/GuestLogEditor'
 import GuestLogsSection from '../../components/GuestLogsSection'
 import { MOOD_OPTIONS } from '../../data/moods'
 import { useStore } from '../../store/useStore'
-import { bytes, todayISO, fmtDate, isFilled, nowISO, nowTime, weekLabel } from '../../lib/helpers'
+import { bytes, cx, todayISO, fmtDate, isFilled, nowISO, nowTime, uid, weekLabel } from '../../lib/helpers'
 import { weekStartOf, weeksWithItems } from '../../lib/weeks'
 import { removeDocumentFile } from '../../lib/storage'
 import { useSectionSeen } from '../../lib/unread'
@@ -105,8 +105,7 @@ export default function AdminDailyLogs() {
   const guestDays = useStore((s) => s.guestDays)
   const guestLogs = useStore((s) => s.guestLogs)
   const guestPrivate = useStore((s) => s.guestPrivate)
-  const addDailyLog = useStore((s) => s.addDailyLog)
-  const updateDailyLog = useStore((s) => s.updateDailyLog)
+  const saveDailyLog = useStore((s) => s.saveDailyLog)
   const deleteDailyLog = useStore((s) => s.deleteDailyLog)
   const users = useStore((s) => s.users)
   const incidentAcks = useStore((s) => s.incidentAcks)
@@ -120,7 +119,12 @@ export default function AdminDailyLogs() {
   const [dateFilter, setDateFilter] = useState('')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  /** The report being edited, as it was when the form opened. Null for a new one. */
+  const [editing, setEditing] = useState<DailyLog | null>(null)
+  /** Kept for the life of the form, so trying again after a lost answer cannot post twice. */
+  const [reportId, setReportId] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [form, setForm] = useState<LogForm>(emptyForm)
   const [errors, setErrors] = useState<LogErrors>({})
   const [confirmDelete, setConfirmDelete] = useState<DailyLog | null>(null)
@@ -139,10 +143,13 @@ export default function AdminDailyLogs() {
   const [attachments, setAttachments] = useState<LogAttachment[]>([])
   /** True while a file is still uploading, so the report cannot post without it. */
   const [uploading, setUploading] = useState(false)
-  /** Uploaded while this form has been open: deleted again if she cancels. */
+  /**
+   * Uploaded while this form has been open, whether or not still on it. Nothing
+   * is deleted before a save has said which files the report lists, or she cancels.
+   */
   const staged = useRef<Set<string>>(new Set())
-  /** Already saved on the report and taken off it: deleted once the change is saved. */
-  const removed = useRef<string[]>([])
+  /** The connection dropped mid-save, so it may have landed: from then on no staged file is deleted. */
+  const unsure = useRef(false)
   /**
    * Which draft is on screen, bumped every time the form opens, posts or is
    * cancelled. A phone photo can still be uploading when she closes the form;
@@ -156,12 +163,14 @@ export default function AdminDailyLogs() {
     liveDraft.current += 1
     setDraftId(liveDraft.current)
     staged.current = new Set()
-    removed.current = []
+    unsure.current = false
     setUploading(false)
   }
 
   const closeForm = () => {
-    staged.current.forEach(discardFile)
+    // A save on its way may list these photos: neither close nor delete under it.
+    if (saving) return
+    if (!unsure.current) staged.current.forEach(discardFile)
     startDraft()
     setOpen(false)
   }
@@ -185,12 +194,6 @@ export default function AdminDailyLogs() {
 
   const removeAttachment = (attachment: LogAttachment) => {
     setAttachments((list) => list.filter((a) => a.storagePath !== attachment.storagePath))
-    if (staged.current.has(attachment.storagePath)) {
-      staged.current.delete(attachment.storagePath)
-      discardFile(attachment.storagePath)
-    } else {
-      removed.current.push(attachment.storagePath)
-    }
   }
 
   /**
@@ -271,7 +274,8 @@ export default function AdminDailyLogs() {
 
   const openNew = () => {
     startDraft()
-    setEditingId(null)
+    setEditing(null)
+    setReportId(uid('dl'))
     setForm({ ...emptyForm, childId: active[0]?.id ?? '' })
     setAttachments([])
     setIncident(null)
@@ -283,7 +287,8 @@ export default function AdminDailyLogs() {
 
   const openEdit = (log: DailyLog) => {
     startDraft()
-    setEditingId(log.id)
+    setEditing(log)
+    setReportId(log.id)
     setAttachments(log.attachments)
     setOriginalIncident(log.incident)
     setIncident(log.incident ? trimIncident(log.incident) : null)
@@ -377,10 +382,9 @@ export default function AdminDailyLogs() {
     )
   }
 
-  const submit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const submit = async () => {
     // Posting mid-upload would save the report without the file and leave it behind.
-    if (uploading) return
+    if (uploading || saving) return
     if (!validate()) return
     const payload = {
       childId: form.childId,
@@ -398,34 +402,35 @@ export default function AdminDailyLogs() {
       incident: incidentToSave(),
     }
     const childName = children.find((c) => c.id === form.childId)?.name.split(' ')[0] ?? 'Child'
-    if (editingId) {
-      updateDailyLog(editingId, payload)
+    setSaving(true)
+    const saved = await saveDailyLog({ id: reportId, opened: editing, log: payload })
+    setSaving(false)
+    // The form stays open with everything she typed; the store has said why.
+    if (saved !== 'saved') {
+      if (saved === 'unsure') unsure.current = true
+      return
+    }
+    if (editing) {
       pushToast({ title: 'Report updated', description: `${childName}'s ${fmtDate(form.date)} report was saved.` })
     } else {
-      addDailyLog(payload)
       pushToast({ title: 'Report posted', description: `${childName}'s report is now visible to their family.` })
     }
     // Show the week the report belongs to — a backdated one lands in its own week.
     setWeek(weekStartOf(form.date) ?? thisWeek)
-    // The staged files are now on the saved report, so they are kept; the ones
-    // she took off are no longer referenced and go.
-    removed.current.forEach(discardFile)
+    // Saved for certain: only now do the files the report no longer lists go.
+    const kept = new Set(attachments.map((a) => a.storagePath))
+    const before = (editing?.attachments ?? []).map((a) => a.storagePath)
+    for (const path of new Set([...before, ...staged.current])) if (!kept.has(path)) discardFile(path)
     startDraft()
     setOpen(false)
   }
 
-  const doDelete = () => {
-    if (!confirmDelete) return
-    confirmDelete.attachments.forEach((a) => {
-      void removeDocumentFile(a.storagePath).catch((error: unknown) => {
-        pushToast({
-          tone: 'error',
-          title: 'The report went, a file stayed',
-          description: error instanceof Error ? error.message : `${a.fileName} could not be removed.`,
-        })
-      })
-    })
-    deleteDailyLog(confirmDelete.id)
+  const doDelete = async () => {
+    if (!confirmDelete || deleting) return
+    setDeleting(true)
+    const gone = await deleteDailyLog(confirmDelete.id)
+    setDeleting(false)
+    if (!gone) return
     setConfirmDelete(null)
     pushToast({ tone: 'info', title: 'Report deleted' })
   }
@@ -605,165 +610,175 @@ export default function AdminDailyLogs() {
         open={open}
         onClose={closeForm}
         wide
-        title={editingId ? 'Edit daily report' : 'New daily report'}
+        title={editing ? 'Edit daily report' : 'New daily report'}
         description="Parents see this in their portal the moment you save it."
       >
-        <form onSubmit={submit} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Child" error={errors.childId}>
-              <Select value={form.childId} onChange={set('childId')} invalid={Boolean(errors.childId)}>
-                <option value="">Select a child…</option>
-                {active.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Date" error={errors.date}>
-              <Input type="date" value={form.date} max={todayISO()} onChange={set('date')} invalid={Boolean(errors.date)} />
-            </Field>
-          </div>
-
-          <Field label="Meals" error={errors.meals} hint="Breakfast, lunch, and snack — and how much they ate.">
-            <Textarea rows={3} value={form.meals} onChange={set('meals')} invalid={Boolean(errors.meals)} placeholder="Breakfast: oatmeal with banana (all) · Lunch: …" />
-          </Field>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Naps" error={errors.naps}>
-              <Input value={form.naps} onChange={set('naps')} invalid={Boolean(errors.naps)} placeholder="12:45–2:30 PM" />
-            </Field>
-            <Field label="Diapers / potty">
-              <Input value={form.potty} onChange={set('potty')} placeholder="4 changes · 2 potty trips" />
-            </Field>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Mood">
-              <Select value={form.mood} onChange={set('mood')}>
-                <option value="">Not noted</option>
-                {MOOD_OPTIONS.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-                {/* A mood Ro wrote in its own words stays selectable, so saving does not change it. */}
-                {isFilled(form.mood) && !MOOD_OPTIONS.includes(form.mood) && <option>{form.mood}</option>}
-              </Select>
-            </Field>
-            <Field label="Activities" hint="One per line.">
-              <Textarea rows={3} value={form.activities} onChange={set('activities')} placeholder={'Morning circle\nSensory bin\nOutdoor bike path'} />
-            </Field>
-          </div>
-
-          <Field label="Note home" hint="The line the family will actually remember.">
-            <Textarea rows={3} value={form.notes} onChange={set('notes')} placeholder="Asked to help set the table today — so proud of that job." />
-          </Field>
-
-          {/* A div, not <Field>: Field is a <label>, and a tap on a label fires its first button — here, a remove. */}
-          <div>
-            <p className="mb-1.5 text-sm font-semibold text-slate-700">Photos &amp; files (optional)</p>
-            {attachments.length > 0 && (
-              <ul className="mb-3 space-y-2">
-                {attachments.map((a) => (
-                  <li key={a.storagePath} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                      <Paperclip size={16} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-800">{a.fileName}</p>
-                      <p className="text-xs text-slate-500">{bytes(a.size)}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeAttachment(a)}
-                      className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center sm:min-h-0 sm:min-w-0 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
-                      aria-label={`Remove ${a.fileName}`}
-                    >
-                      <X size={14} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <FileUploader
-              // Keyed to the draft so each report starts with an empty upload queue.
-              key={draftId}
-              prefix="admin"
-              accept={ATTACHMENT_ACCEPT}
-              label="Add photos or a PDF for the family"
-              onUploaded={onAttachmentUploaded}
-              onError={onAttachmentError}
-              onBusyChange={onAttachmentBusy}
-            />
-            <p className="mt-1 text-xs text-slate-500">The family sees these with the report in their portal.</p>
-          </div>
-
-          {incident ? (
-            <div className="space-y-4 rounded-2xl border border-rose-200 bg-rose-50/50 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-2 font-display text-sm font-bold text-rose-800">
-                  <AlertTriangle size={16} /> Incident / injury report
-                </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setIncident(null)
-                    setIncidentErrors({})
-                  }}
-                >
-                  <X size={14} /> Remove incident
-                </Button>
-              </div>
-              <p className="text-xs text-rose-900/80">
-                The family sees this on the report and is asked to confirm they have read it.
-              </p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Time" error={incidentErrors.time}>
-                  <Input type="time" value={incident.time} onChange={setIncidentField('time')} invalid={Boolean(incidentErrors.time)} />
-                </Field>
-                <Field label="Where it happened" error={incidentErrors.location}>
-                  <Input value={incident.location} onChange={setIncidentField('location')} invalid={Boolean(incidentErrors.location)} placeholder="Backyard, by the slide" />
-                </Field>
-              </div>
-              <Field label="What happened" error={incidentErrors.description}>
-                <Textarea rows={3} value={incident.description} onChange={setIncidentField('description')} invalid={Boolean(incidentErrors.description)} placeholder="Tripped running to the slide and landed on both hands." />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void submit()
+          }}
+        >
+          {/* Off while saving, the uploader too: anything added now would be lost when the form closes. */}
+          <fieldset disabled={saving} className={cx('min-w-0 space-y-4', saving && 'pointer-events-none opacity-60')}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Child" error={errors.childId}>
+                <Select value={form.childId} onChange={set('childId')} invalid={Boolean(errors.childId)}>
+                  <option value="">Select a child…</option>
+                  {active.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
               </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Injury and body part" hint="Leave blank if nobody was hurt.">
-                  <Input value={incident.injury} onChange={setIncidentField('injury')} placeholder="Small scrape on left palm" />
-                </Field>
-                <Field label="First aid given">
-                  <Input value={incident.firstAid} onChange={setIncidentField('firstAid')} placeholder="Washed, bandage, ice pack for 5 min" />
-                </Field>
-                <Field label="Witnessed by">
-                  <Input value={incident.witnessedBy} onChange={setIncidentField('witnessedBy')} placeholder="Auntie Melissa" />
-                </Field>
-                <Field label="Parent notified" error={incidentErrors.parentNotified} hint="How and when.">
-                  <Input value={incident.parentNotified} onChange={setIncidentField('parentNotified')} invalid={Boolean(incidentErrors.parentNotified)} placeholder="Called Mom at 2:40 PM" />
-                </Field>
-              </div>
+              <Field label="Date" error={errors.date}>
+                <Input type="date" value={form.date} max={todayISO()} onChange={set('date')} invalid={Boolean(errors.date)} />
+              </Field>
             </div>
-          ) : (
-            <Button type="button" variant="outline" onClick={() => setIncident(emptyIncident())}>
-              <AlertTriangle size={16} /> Record an incident or injury
-            </Button>
-          )}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <Button type="button" variant="ghost" onClick={closeForm}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={uploading}>
-              {uploading ? 'Waiting for the upload…' : editingId ? 'Save changes' : 'Post report'}
-            </Button>
-          </div>
+            <Field label="Meals" error={errors.meals} hint="Breakfast, lunch, and snack — and how much they ate.">
+              <Textarea rows={3} value={form.meals} onChange={set('meals')} invalid={Boolean(errors.meals)} placeholder="Breakfast: oatmeal with banana (all) · Lunch: …" />
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Naps" error={errors.naps}>
+                <Input value={form.naps} onChange={set('naps')} invalid={Boolean(errors.naps)} placeholder="12:45–2:30 PM" />
+              </Field>
+              <Field label="Diapers / potty">
+                <Input value={form.potty} onChange={set('potty')} placeholder="4 changes · 2 potty trips" />
+              </Field>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Mood">
+                <Select value={form.mood} onChange={set('mood')}>
+                  <option value="">Not noted</option>
+                  {MOOD_OPTIONS.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                  {/* A mood Ro wrote in its own words stays selectable, so saving does not change it. */}
+                  {isFilled(form.mood) && !MOOD_OPTIONS.includes(form.mood) && <option>{form.mood}</option>}
+                </Select>
+              </Field>
+              <Field label="Activities" hint="One per line.">
+                <Textarea rows={3} value={form.activities} onChange={set('activities')} placeholder={'Morning circle\nSensory bin\nOutdoor bike path'} />
+              </Field>
+            </div>
+
+            <Field label="Note home" hint="The line the family will actually remember.">
+              <Textarea rows={3} value={form.notes} onChange={set('notes')} placeholder="Asked to help set the table today — so proud of that job." />
+            </Field>
+
+            {/* A div, not <Field>: Field is a <label>, and a tap on a label fires its first button — here, a remove. */}
+            <div>
+              <p className="mb-1.5 text-sm font-semibold text-slate-700">Photos &amp; files (optional)</p>
+              {attachments.length > 0 && (
+                <ul className="mb-3 space-y-2">
+                  {attachments.map((a) => (
+                    <li key={a.storagePath} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                        <Paperclip size={16} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-800">{a.fileName}</p>
+                        <p className="text-xs text-slate-500">{bytes(a.size)}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeAttachment(a)}
+                        className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center sm:min-h-0 sm:min-w-0 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                        aria-label={`Remove ${a.fileName}`}
+                      >
+                        <X size={14} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <FileUploader
+                // Keyed to the draft so each report starts with an empty upload queue.
+                key={draftId}
+                prefix="admin"
+                accept={ATTACHMENT_ACCEPT}
+                label="Add photos or a PDF for the family"
+                onUploaded={onAttachmentUploaded}
+                onError={onAttachmentError}
+                onBusyChange={onAttachmentBusy}
+              />
+              <p className="mt-1 text-xs text-slate-500">The family sees these with the report in their portal.</p>
+            </div>
+
+            {incident ? (
+              <div className="space-y-4 rounded-2xl border border-rose-200 bg-rose-50/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 font-display text-sm font-bold text-rose-800">
+                    <AlertTriangle size={16} /> Incident / injury report
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setIncident(null)
+                      setIncidentErrors({})
+                    }}
+                  >
+                    <X size={14} /> Remove incident
+                  </Button>
+                </div>
+                <p className="text-xs text-rose-900/80">
+                  The family sees this on the report and is asked to confirm they have read it.
+                </p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Time" error={incidentErrors.time}>
+                    <Input type="time" value={incident.time} onChange={setIncidentField('time')} invalid={Boolean(incidentErrors.time)} />
+                  </Field>
+                  <Field label="Where it happened" error={incidentErrors.location}>
+                    <Input value={incident.location} onChange={setIncidentField('location')} invalid={Boolean(incidentErrors.location)} placeholder="Backyard, by the slide" />
+                  </Field>
+                </div>
+                <Field label="What happened" error={incidentErrors.description}>
+                  <Textarea rows={3} value={incident.description} onChange={setIncidentField('description')} invalid={Boolean(incidentErrors.description)} placeholder="Tripped running to the slide and landed on both hands." />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Injury and body part" hint="Leave blank if nobody was hurt.">
+                    <Input value={incident.injury} onChange={setIncidentField('injury')} placeholder="Small scrape on left palm" />
+                  </Field>
+                  <Field label="First aid given">
+                    <Input value={incident.firstAid} onChange={setIncidentField('firstAid')} placeholder="Washed, bandage, ice pack for 5 min" />
+                  </Field>
+                  <Field label="Witnessed by">
+                    <Input value={incident.witnessedBy} onChange={setIncidentField('witnessedBy')} placeholder="Auntie Melissa" />
+                  </Field>
+                  <Field label="Parent notified" error={incidentErrors.parentNotified} hint="How and when.">
+                    <Input value={incident.parentNotified} onChange={setIncidentField('parentNotified')} invalid={Boolean(incidentErrors.parentNotified)} placeholder="Called Mom at 2:40 PM" />
+                  </Field>
+                </div>
+              </div>
+            ) : (
+              <Button type="button" variant="outline" onClick={() => setIncident(emptyIncident())}>
+                <AlertTriangle size={16} /> Record an incident or injury
+              </Button>
+            )}
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button type="button" variant="ghost" onClick={closeForm}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={uploading}>
+                {uploading ? 'Waiting for the upload…' : saving ? 'Saving…' : editing ? 'Save changes' : 'Post report'}
+              </Button>
+            </div>
+          </fieldset>
         </form>
       </Modal>
 
       <Modal
         open={Boolean(confirmDelete)}
-        onClose={() => setConfirmDelete(null)}
+        onClose={() => {
+          if (!deleting) setConfirmDelete(null)
+        }}
         title="Delete this report?"
         description={
           confirmDelete
@@ -772,11 +787,11 @@ export default function AdminDailyLogs() {
         }
         footer={
           <>
-            <Button variant="ghost" onClick={() => setConfirmDelete(null)}>
+            <Button variant="ghost" onClick={() => setConfirmDelete(null)} disabled={deleting}>
               Keep it
             </Button>
-            <Button variant="danger" onClick={doDelete}>
-              <Trash2 size={16} /> Delete report
+            <Button variant="danger" onClick={() => void doDelete()} disabled={deleting}>
+              <Trash2 size={16} /> {deleting ? 'Deleting…' : 'Delete report'}
             </Button>
           </>
         }

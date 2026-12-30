@@ -22,7 +22,7 @@
 import { propose } from '../audit.js'
 import { prettyDate, timeInZone } from '../clock.js'
 import { uid } from '../ids.js'
-import type { Incident } from '../../../../src/types.js'
+import type { DailyLog, Incident } from '../../../../src/types.js'
 import {
   diffDay,
   problemMessage,
@@ -36,6 +36,7 @@ import {
   dbFailure,
   proposed,
   readBoolean,
+  readClear,
   readDate,
   readEnum,
   readString,
@@ -458,7 +459,33 @@ const attendanceCorrect: ToolSpec = {
 
 /* ------------------------------ dailyLog.write ----------------------------- */
 
-const LOG_FIELDS = ['meals', 'naps', 'potty', 'mood', 'notes'] as const
+export const LOG_FIELDS = ['meals', 'naps', 'potty', 'mood', 'notes'] as const
+type LogField = (typeof LOG_FIELDS)[number]
+/** What dailyLog_write can empty. */
+const LOG_CLEARS = [...LOG_FIELDS, 'activities'] as const
+
+/** The parts of a log the tool and its executor both read. */
+export const LOG_COLUMNS = 'id, meals, naps, potty, mood, notes, activities, photos, attachments, incident'
+export type LogOnFile = Pick<DailyLog, LogField | 'activities' | 'photos' | 'attachments' | 'incident'>
+
+/**
+ * What the card would replace, as it was when the card was made. At her tap it
+ * has to be the same still, or her own words would be overwritten unseen.
+ */
+export interface LogSeen {
+  fields: Partial<Record<LogField, string>>
+  activities?: string[]
+  incident?: Incident | null
+}
+
+/** A log with nothing left in it. The console refuses to save one, and so does Ro. */
+export function isEmptyLog(log: LogOnFile): boolean {
+  return (
+    LOG_FIELDS.every((field) => log[field].trim() === '') &&
+    log.activities.length + log.photos.length + log.attachments.length === 0 &&
+    log.incident === null
+  )
+}
 
 /** The moods the console offers. Ro may still use her own words if she says something else. */
 const MOOD_CHOICES = [
@@ -495,6 +522,7 @@ const dailyLogWrite: ToolSpec = {
     'Every part is optional — the family sees only the parts that were filled in. ' +
     'Can also add, change or remove an incident / injury report. Photos and PDFs ' +
     'cannot be attached here; she adds those from the Daily logs page. ' +
+    'To empty a part because she asked, name it in clear; a blank value is ignored. ' +
     'This does not save on its own; she sees it and taps.',
   parameters: schema(
     {
@@ -525,6 +553,11 @@ const dailyLogWrite: ToolSpec = {
         additionalProperties: false,
       },
       removeIncident: { type: 'boolean', description: 'Take the incident report off this log' },
+      clear: {
+        type: 'array',
+        items: { type: 'string', enum: [...LOG_CLEARS] },
+        description: 'Parts of the log to empty, only when she asks',
+      },
     },
     ['childId'],
   ),
@@ -539,15 +572,21 @@ const dailyLogWrite: ToolSpec = {
     }
     if (!child.ok) return { ok: false, error: child.error }
 
-    const fields: Record<string, string> = {}
+    // A model often sends null for an optional it is not using.
+    const clear = readClear(args.clear === null ? {} : args, LOG_CLEARS)
+    if (typeof clear === 'string') return { ok: false, error: clear }
+    const fields: Partial<Record<LogField, string>> = {}
     for (const field of LOG_FIELDS) {
       const value = readString(args, field)
       if (value !== null) fields[field] = value.slice(0, MAX_FIELD)
+      else if (clear.has(field)) fields[field] = ''
     }
     const rawActivities = args.activities
     const activities = Array.isArray(rawActivities)
       ? rawActivities.filter((entry): entry is string => typeof entry === 'string').slice(0, 20)
-      : null
+      : clear.has('activities')
+        ? []
+        : null
 
     const incidentChanges = readIncidentArgs(args.incident)
     const removeIncident = readBoolean(args, 'removeIncident', false)
@@ -561,7 +600,7 @@ const dailyLogWrite: ToolSpec = {
 
     const existing = await ctx.caller.db
       .from('daily_logs')
-      .select('id, incident')
+      .select(LOG_COLUMNS)
       .eq('child_id', childId)
       .eq('date', date)
       .maybeSingle()
@@ -585,6 +624,36 @@ const dailyLogWrite: ToolSpec = {
       incidentPreview = merged.incident
     }
 
+    const file = existing.data
+    const after: LogOnFile = {
+      meals: fields.meals ?? file?.meals ?? '',
+      naps: fields.naps ?? file?.naps ?? '',
+      potty: fields.potty ?? file?.potty ?? '',
+      mood: fields.mood ?? file?.mood ?? '',
+      notes: fields.notes ?? file?.notes ?? '',
+      activities: activities ?? file?.activities ?? [],
+      photos: file?.photos ?? [],
+      attachments: file?.attachments ?? [],
+      incident: removeIncident ? null : incidentPreview !== null ? { ...incidentPreview, recordedAt: '' } : currentIncident,
+    }
+    if (isEmptyLog(after)) {
+      return {
+        ok: true,
+        data: {
+          written: false,
+          reason:
+            file === null
+              ? 'there is no log for that day, so there is nothing to empty'
+              : 'that would leave the log with nothing in it. She can delete it from the Daily logs page',
+        },
+      }
+    }
+    const seenNow: LogSeen = {
+      fields: Object.fromEntries(LOG_FIELDS.filter((f) => fields[f] !== undefined).map((f) => [f, file?.[f] ?? ''])),
+      ...(activities !== null ? { activities: file?.activities ?? [] } : {}),
+      ...(incidentChanges !== null || removeIncident ? { incident: currentIncident } : {}),
+    }
+
     const payload = {
       childId,
       childName: child.name,
@@ -594,6 +663,7 @@ const dailyLogWrite: ToolSpec = {
       incident: incidentChanges,
       removeIncident,
       logId: existing.data?.id ?? null,
+      seen: seenNow,
     }
     const key = `dailyLog.write:${JSON.stringify(payload)}`
     const seen = alreadyProposed(ctx, key)
@@ -622,11 +692,11 @@ const dailyLogWrite: ToolSpec = {
     for (const field of LOG_FIELDS) {
       const value = fields[field]
       if (value !== undefined) {
-        detail.push({ label: field.charAt(0).toUpperCase() + field.slice(1), value })
+        detail.push({ label: field.charAt(0).toUpperCase() + field.slice(1), value: value === '' ? 'removed' : value })
       }
     }
     if (activities !== null) {
-      detail.push({ label: 'Activities', value: activities.length > 0 ? activities.join(', ') : 'none' })
+      detail.push({ label: 'Activities', value: activities.join(', ') || 'removed' })
     }
     if (incidentPreview !== null) {
       for (const key of INCIDENT_KEYS) {

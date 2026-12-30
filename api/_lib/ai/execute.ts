@@ -26,6 +26,7 @@ import type { Proposal } from './audit.js'
 import type { Incident, ScheduleBlock, WeeklySchedule } from '../../../src/types.js'
 import { diffDay, problemMessage, summarizeDay, validateVisits, type VisitDraft } from '../../../src/lib/attendanceEdit.js'
 import { audienceGrantsNewAccess, audienceLabel } from '../../../src/lib/documentAudience.js'
+import { sameValue } from '../../../src/lib/guestSave.js'
 import { formatDayBlocks, formatWeeklySchedule } from '../../../src/lib/schedule.js'
 import { prettyDate } from './clock.js'
 import { uid } from './ids.js'
@@ -48,7 +49,16 @@ import { createParentAccount } from '../parentLogin.js'
 import { guestExecutors } from './guestExecutors.js'
 import { money } from './projection.js'
 import { readInt, readString, type ToolContext } from './tools/kit.js'
-import { attendanceId, mergeIncident, readIncidentArgs, stampTime, visitId } from './tools/records.js'
+import {
+  attendanceId,
+  isEmptyLog,
+  LOG_COLUMNS,
+  LOG_FIELDS,
+  mergeIncident,
+  readIncidentArgs,
+  stampTime,
+  visitId,
+} from './tools/records.js'
 import { MAX_SCHEDULE_NOTE, readBlocks, readRealDate, readWeek } from './tools/schedules.js'
 
 /**
@@ -760,7 +770,10 @@ const attendanceCorrectExecutor: Executor = {
   },
 }
 
-/** Writes or updates one daily log, mirroring `addDailyLog` / `updateDailyLog`. */
+/**
+ * Writes or updates one daily log. Refused when a part the card replaces is no
+ * longer what it was when she was shown the card; the rest is left alone.
+ */
 const dailyLogExecutor: Executor = {
   tool: 'dailyLog.write',
   run: async (ctx, proposal) => {
@@ -789,7 +802,7 @@ const dailyLogExecutor: Executor = {
     // log herself between reading this and tapping it.
     const existing = await ctx.caller.db
       .from('daily_logs')
-      .select('id, incident')
+      .select(LOG_COLUMNS)
       .eq('child_id', childId)
       .eq('date', date)
       .maybeSingle()
@@ -798,6 +811,21 @@ const dailyLogExecutor: Executor = {
     }
 
     const label = proposal.childLabel.length > 0 ? proposal.childLabel : 'that child'
+    const file = existing.data
+
+    const rawSeen = proposal.arguments.seen
+    const seen = typeof rawSeen === 'object' && rawSeen !== null ? (rawSeen as Record<string, unknown>) : null
+    if (seen === null || typeof seen.fields !== 'object' || seen.fields === null) {
+      return { ok: false, error: 'That log card is missing something, so nothing was saved. Ask me again.' }
+    }
+    const seenFields = seen.fields as Record<string, unknown>
+    if (
+      LOG_FIELDS.some((key) => key in seenFields && (file?.[key] ?? '') !== seenFields[key]) ||
+      ('activities' in seen && !sameValue(seen.activities, file?.activities ?? [])) ||
+      ('incident' in seen && !sameValue(seen.incident, file?.incident ?? null))
+    ) {
+      return { ok: false, error: `${label}'s log changed after I wrote that card, so nothing was saved. Ask me again to see the latest.` }
+    }
 
     // Merged against the incident as it is now, not as it was when proposed.
     let incident: Incident | null | undefined
@@ -809,6 +837,22 @@ const dailyLogExecutor: Executor = {
         return { ok: false, error: `The incident report is missing: ${merged.missing.join(', ')}` }
       }
       incident = merged.incident
+    }
+
+    if (
+      isEmptyLog({
+        meals: fields.meals ?? file?.meals ?? '',
+        naps: fields.naps ?? file?.naps ?? '',
+        potty: fields.potty ?? file?.potty ?? '',
+        mood: fields.mood ?? file?.mood ?? '',
+        notes: fields.notes ?? file?.notes ?? '',
+        activities: activities ?? file?.activities ?? [],
+        photos: file?.photos ?? [],
+        attachments: file?.attachments ?? [],
+        incident: incident === undefined ? (file?.incident ?? null) : incident,
+      })
+    ) {
+      return { ok: false, error: `That would leave ${label}'s log empty, so nothing was saved. You can delete it from the Daily logs page.` }
     }
 
     if (existing.data !== null) {

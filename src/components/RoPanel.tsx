@@ -25,6 +25,7 @@ import { Badge } from './ui'
 import { cx } from '../lib/helpers'
 import { useStore } from '../store/useStore'
 import { useBodyScrollLock } from '../lib/useBodyScrollLock'
+import { useDialogFocus } from '../lib/useDialogFocus'
 import {
   canRecord,
   pickRecordingMimeType,
@@ -506,6 +507,7 @@ export default function RoAssistant({ onOpen }: RoAssistantProps) {
   const [seconds, setSeconds] = useState(0)
   const speakingId = useRoPlayback((s) => s.speakingId)
 
+  const panelRef = useRef<HTMLElement | null>(null)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -529,6 +531,7 @@ export default function RoAssistant({ onOpen }: RoAssistantProps) {
   // Only a phone-width panel freezes the page behind it. On a wider screen the
   // console stays usable with Ro open, which is the whole point of her staying.
   useBodyScrollLock(open && narrow)
+  useDialogFocus(panelRef, open && narrow)
 
   useEffect(() => {
     ensureStatus()
@@ -844,6 +847,8 @@ export default function RoAssistant({ onOpen }: RoAssistantProps) {
               />
             )}
             <motion.aside
+              ref={panelRef}
+              tabIndex={-1}
               role="dialog"
               // Modal on a phone, where it covers everything; not modal on a wider
               // screen, where the app behind it stays in use.
@@ -853,7 +858,7 @@ export default function RoAssistant({ onOpen }: RoAssistantProps) {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', stiffness: 320, damping: 34 }}
-              className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-200 bg-canvas shadow-raised sm:w-[26rem]"
+              className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-200 bg-canvas shadow-raised outline-none sm:w-[26rem]"
             >
               <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3.5">
                 <div className="flex min-w-0 items-center gap-2.5">

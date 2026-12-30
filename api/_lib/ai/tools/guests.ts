@@ -35,6 +35,7 @@ import {
   dbFailure,
   proposed,
   readBoolean,
+  readClear,
   readEnum,
   readString,
   rememberProposal,
@@ -60,19 +61,6 @@ type Detail = { label: string; value: string }
  */
 function given(args: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== null && value !== undefined))
-}
-
-/** The names in a `clear` list, or a sentence when one is not something that can be cleared. */
-function readClear<T extends string>(args: Record<string, unknown>, allowed: readonly T[]): ReadonlySet<T> | string {
-  if (args.clear === undefined) return new Set()
-  if (!Array.isArray(args.clear)) return 'clear must be a list'
-  const names = new Set<T>()
-  for (const entry of args.clear as unknown[]) {
-    const known = allowed.find((name) => name === entry)
-    if (known === undefined) return `clear can hold only: ${allowed.join(', ')}`
-    names.add(known)
-  }
-  return names
 }
 
 /* --------------------------------- reading -------------------------------- */

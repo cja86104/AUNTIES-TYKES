@@ -96,14 +96,14 @@ void describe('audienceLabel', () => {
     ['b', 'Nguyen'],
     ['c', 'Patel'],
   ])
-  void it('reads naturally at each size', () => {
+  void it('names every family, never a count', () => {
     assert.equal(audienceLabel(null, names), 'All families')
     assert.equal(audienceLabel(['a'], names), 'Garcia')
     assert.equal(audienceLabel(['a', 'b'], names), 'Garcia, Nguyen')
-    assert.equal(audienceLabel(['a', 'b', 'c'], names), '3 families')
+    assert.equal(audienceLabel(['a', 'b', 'c'], names), 'Garcia, Nguyen, Patel')
   })
 
-  void it('counts only families that still exist', () => {
+  void it('lists only families that still exist', () => {
     assert.equal(audienceLabel(['gone'], names), 'No families')
     assert.equal(audienceLabel(['a', 'gone'], names), 'Garcia')
   })

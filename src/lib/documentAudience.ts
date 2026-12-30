@@ -75,15 +75,17 @@ export function audienceGrantsNewAccess(
   return knownFamilyIds.some((id) => has(id) && !had(id))
 }
 
-/** "All families", one name, two names, or "3 families"; only families that still exist count. */
+/**
+ * "All families", or every family by name. Never a count: "3 families" would
+ * hide a wrong one. Only families that still exist are listed.
+ */
 export function audienceLabel(audience: readonly string[] | null, names: ReadonlyMap<string, string>): string {
   if (audience === null) return 'All families'
   const shown = audience.flatMap((id) => {
     const name = names.get(id)
     return name === undefined ? [] : [name]
   })
-  if (shown.length === 0) return 'No families'
-  return shown.length <= 2 ? shown.join(', ') : `${shown.length} families`
+  return shown.length === 0 ? 'No families' : shown.join(', ')
 }
 
 /** The moment a document last became news to someone: its upload, or the last edit that widened who sees it. */

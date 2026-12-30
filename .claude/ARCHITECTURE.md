@@ -75,7 +75,8 @@ Nothing is persisted in the browser.
   (`hydrateAll` in `src/lib/persist.ts`). `login()` does the same after
   signing in. For the owner, `promote_due_schedule_plans` runs first (see
   Schedules).
-- **Writing.** Every mutation goes through `commit(updater, sync)`. `updater`
+- **Writing.** Every mutation except daily reports and guests (which wait for the
+  database; see CLAUDE.md) goes through `commit(updater, sync)`. `updater`
   changes the cache so the UI responds at once; `sync` pushes only the changed
   row through `persist.*`. A failed write raises a toast. `sync` is a required
   argument, so an action that updates the cache without writing through does

@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Inbox, ChevronRight } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cx, initials } from '../lib/helpers'
 import { useBodyScrollLock } from '../lib/useBodyScrollLock'
+import { useDialogFocus } from '../lib/useDialogFocus'
 
 /* -------------------------------- Button --------------------------------- */
 
@@ -228,7 +229,11 @@ export interface ModalProps {
 }
 
 export function Modal({ open, onClose, title, description, children, footer, wide = false }: ModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const titleId = useId()
+  const descriptionId = useId()
   useBodyScrollLock(open)
+  useDialogFocus(dialogRef, open)
 
   useEffect(() => {
     if (!open) return
@@ -251,21 +256,25 @@ export function Modal({ open, onClose, title, description, children, footer, wid
             onClick={onClose}
           />
           <motion.div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={description ? descriptionId : undefined}
+            tabIndex={-1}
             initial={{ opacity: 0, y: 30, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 260, damping: 26 }}
             className={cx(
-              'relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl [@supports(height:100dvh)]:max-h-[92dvh] sm:rounded-3xl',
+              'relative z-10 max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl outline-none [@supports(height:100dvh)]:max-h-[92dvh] sm:rounded-3xl',
               wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
             )}
           >
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <h3 className="font-display text-xl font-extrabold text-slate-900">{title}</h3>
-                {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+                <h3 id={titleId} className="font-display text-xl font-extrabold text-slate-900">{title}</h3>
+                {description && <p id={descriptionId} className="mt-1 text-sm text-slate-500">{description}</p>}
               </div>
               <button
                 onClick={onClose}

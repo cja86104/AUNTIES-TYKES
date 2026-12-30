@@ -15,7 +15,7 @@
  */
 
 /** When the guide last changed. ISO timestamp, in the past. */
-export const RO_GUIDE_UPDATED_AT = '2026-12-30T01:11:50.000Z'
+export const RO_GUIDE_UPDATED_AT = '2026-12-30T02:04:50.000Z'
 
 export interface GuideTopic {
   /** Anchor id, and the key the page uses to pick an icon. */
@@ -175,6 +175,7 @@ export const TOPICS: GuideTopic[] = [
       'Write Ellie\'s log: ate all her lunch, napped 1 to 2:30, a happy day, painted with the big kids.',
       'Add to Sam\'s log that he went down for his nap easily.',
       'Write an incident report for Ava: bumped her knee on the slide at 10:15, ice applied, she was fine after.',
+      'Take the note off Sam\'s log.',
       'Show me this week\'s daily logs.',
       'Find the log where Ellie had a fever.',
     ],
@@ -182,6 +183,7 @@ export const TOPICS: GuideTopic[] = [
       'Ro writes only what you tell her. She never fills in a meal, nap or mood on her own.',
       'Ro can read a whole week of logs, Monday to Sunday — the same weeks as the Daily Logs page — or search every week by words in the log or a child\'s name.',
       'If a log already exists for that day, Ro adds to it — anything you do not mention stays as it was.',
+      'If you change the log yourself before you tap Ro\'s card, she will not write over your words. Ask her again and she starts from the latest.',
       'Families only see the parts that were filled in.',
       'Photos and PDFs are added from the Daily Logs page. Ro cannot delete a log.',
     ],

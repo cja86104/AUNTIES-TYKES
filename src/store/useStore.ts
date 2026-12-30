@@ -22,6 +22,8 @@ import {
   type GuestSave,
   type SaveOutcome,
 } from '../lib/guestSave'
+import { saveDailyLogSafely } from '../lib/dailyLogSave'
+import { createRefresher } from '../lib/refresher'
 import { openVisit, visitsOn } from '../lib/visits'
 import { clearViewUrls, removeDocumentFile } from '../lib/storage'
 import type {
@@ -228,9 +230,15 @@ export interface StoreState extends DataSlice {
   /** Owner only: removes a guest with their log, price, history and stored files. */
   deleteGuest: (id: string) => Promise<boolean>
 
-  addDailyLog: (log: NewDailyLog) => void
-  updateDailyLog: (id: string, patch: Partial<DailyLog>) => void
-  deleteDailyLog: (id: string) => void
+  /**
+   * Posts or updates one report, waiting for the database before the screen
+   * changes. `opened` is the report as the form opened it, null for a new one;
+   * `id` belongs to the form, so trying again never posts twice. "unsure" means
+   * the connection dropped and it may have saved: delete no file it might list.
+   */
+  saveDailyLog: (input: { id: string; opened: DailyLog | null; log: NewDailyLog }) => Promise<'saved' | 'refused' | 'unsure'>
+  /** Deletes a report, and only then its stored files. False when it may still be there. */
+  deleteDailyLog: (id: string) => Promise<boolean>
 
   /**
    * Issues an invoice. Resolves to its number, or null if it could not be
@@ -390,7 +398,7 @@ export const useStore = create<StoreState>()((set, get) => {
   ) => {
     set(updater)
     const state = get()
-    void sync(state).catch((error: unknown) => {
+    void refresher.track(sync(state)).catch((error: unknown) => {
       get().pushToast({
         tone: 'error',
         title: 'That change did not save',
@@ -401,8 +409,7 @@ export const useStore = create<StoreState>()((set, get) => {
   }
 
   /** Replace the cached slice with a fresh read from the database. */
-  const applyHydration = async (): Promise<void> => {
-    const data = await hydrateAll()
+  const refresher = createRefresher(hydrateAll, (data) => {
     set({
       users: data.users,
       families: data.families,
@@ -435,7 +442,8 @@ export const useStore = create<StoreState>()((set, get) => {
         description: `Everything else is up to date. ${data.guests.message}`,
       })
     }
-  }
+  })
+  const applyHydration = (): Promise<void> => refresher.refresh()
 
   /** After a guest write: show what the database now holds. The write itself is already safe. */
   const refreshAfterGuestWrite = async (): Promise<void> => {
@@ -559,6 +567,7 @@ export const useStore = create<StoreState>()((set, get) => {
     logout: () => {
       stopRealtime?.()
       stopRealtime = null
+      refresher.forget()
       // Clear the cache as well as the session. On a shared device the next
       // person to sign in must not inherit the previous family's data.
       set({ user: null, ...emptyData })
@@ -775,7 +784,7 @@ export const useStore = create<StoreState>()((set, get) => {
             })
           } catch (error) {
             // The local edit may now disagree with the database: put the real day back.
-            await applyHydration().catch(() => undefined)
+            await refresher.refresh({ evenIfWriting: true }).catch(() => undefined)
             const message = error instanceof Error ? error.message : ''
             throw new Error(
               message.includes('attendance_day_changed')
@@ -888,40 +897,69 @@ export const useStore = create<StoreState>()((set, get) => {
     },
 
     /* ------------------------------ daily logs ---------------------------- */
-    addDailyLog: (log) =>
-      commit(
-        (s) => ({
-          dailyLogs: [
-            {
-              author: s.user?.name ?? s.settings.businessName,
-              photos: [],
-              attachments: [],
-              incident: null,
-              ...log,
-              id: uid('dl'),
-              postedAt: nowISO(),
-            },
-            ...s.dailyLogs,
-          ],
+    saveDailyLog: async ({ id, opened, log }) => {
+      const state = get()
+      if (state.user?.role !== 'admin') return 'refused'
+      const report: DailyLog = {
+        ...(opened ?? {
+          author: state.user.name || state.settings.businessName,
+          photos: [],
+          attachments: [],
+          incident: null,
+          postedAt: nowISO(),
         }),
-        (s) => {
-          const created = s.dailyLogs[0]
-          return created ? persist.dailyLog(created, authorId(s)) : Promise.resolve()
-        },
-      ),
-    updateDailyLog: (id, patch) =>
-      commit(
-        (s) => ({ dailyLogs: s.dailyLogs.map((l) => (l.id === id ? { ...l, ...patch } : l)) }),
-        (s) => {
-          const log = s.dailyLogs.find((l) => l.id === id)
-          return log ? persist.dailyLog(log, authorId(s)) : Promise.resolve()
-        },
-      ),
-    deleteDailyLog: (id) =>
-      commit(
-        (s) => ({ dailyLogs: s.dailyLogs.filter((l) => l.id !== id) }),
-        () => persist.deleteDailyLog(id),
-      ),
+        ...log,
+        id,
+      }
+      const outcome = await refresher.track(
+        saveDailyLogSafely(
+          { read: persist.readDailyLog, save: (row) => persist.dailyLog(row, authorId(state)) },
+          report,
+          opened,
+        ),
+      )
+      if (!outcome.ok) {
+        if (outcome.certain) await applyHydration().catch(() => undefined)
+        toastNotSaved('The report was not saved', outcome)
+        return outcome.certain ? 'refused' : 'unsure'
+      }
+      set((s) => ({
+        dailyLogs: s.dailyLogs.some((l) => l.id === id)
+          ? s.dailyLogs.map((l) => (l.id === id ? report : l))
+          : [report, ...s.dailyLogs],
+      }))
+      return 'saved'
+    },
+    deleteDailyLog: async (id) => {
+      const state = get()
+      if (state.user?.role !== 'admin') return false
+      let files: LogAttachment[]
+      try {
+        // Read fresh, so a photo added from another tab or phone goes too.
+        const onFile = await persist.readDailyLog(id)
+        files = (onFile ?? state.dailyLogs.find((l) => l.id === id))?.attachments ?? []
+        // Already gone, perhaps from a try whose answer was lost: finish the job.
+        if (onFile !== null) await refresher.track(persist.deleteDailyLog(id))
+      } catch (error) {
+        get().pushToast({
+          tone: 'error',
+          title: 'The report may not have been deleted',
+          description: `${error instanceof Error ? error.message : 'The connection dropped'}. Try again to make sure.`,
+        })
+        return false
+      }
+      set((s) => ({ dailyLogs: s.dailyLogs.filter((l) => l.id !== id) }))
+      for (const file of files) {
+        void removeDocumentFile(file.storagePath).catch((error: unknown) => {
+          get().pushToast({
+            tone: 'error',
+            title: 'The report went, a file stayed',
+            description: error instanceof Error ? error.message : `${file.fileName} could not be removed.`,
+          })
+        })
+      }
+      return true
+    },
 
     /* ------------------------------- invoices ----------------------------- */
     createInvoice: async (invoice) => {

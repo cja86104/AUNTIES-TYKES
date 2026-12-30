@@ -263,7 +263,7 @@ have not been written; the path they plug into has been.
 | Store action(s) in `useStore.ts` | AI tool name | Risk tier | Status |
 |---|---|---|---|
 | `checkIn` / `checkOut` / `markAbsent` | `attendance.set` | Low | **Built 2026-09-28** — one visit per arrival/departure since 2026-10-08; marking absent is refused once times are recorded |
-| `addDailyLog` / `updateDailyLog` / ~~`deleteDailyLog`~~ | `dailyLog.write` | Low | **Built 2026-09-28** — write/update only, no delete |
+| `saveDailyLog` / ~~`deleteDailyLog`~~ | `dailyLog.write` | Low | **Built 2026-09-28** — write/update only, no delete. Since 2026-12-29 it can empty a part (`clear`), and a card tapped late is refused if a part it replaces has changed |
 | `saveGuest` / `checkOutGuest` | `guest.save` | Medium | **Built 2026-12-29** — gated, no undo. Adds or changes one drop-in guest (times, price, paid, who sees it, private details) through `save_guest`; refused if the entry changed while the card waited. "now" is stamped at her tap. Only the owner sees a guest unless she names who may, and the card always says who. Read tool: `guest_list` |
 | `saveGuestLog` | `guest.log.write` | Low | **Built 2026-12-29** — gated. Merges into the log as it is at the tap, and is refused if a part it replaces, the incident it touches, or who can see the guest changed while the card waited. An incident is the owner's only, and the card says so. No photos |
 | `deleteGuest` | `guest.delete` | Medium | **Built 2026-12-29** — gated, no undo; the card says plainly it cannot be undone. Row, log, private details and stored photos; refused if anything was added since the card. Clears the guest's details from `ai_audit_log` (migration 0033) |

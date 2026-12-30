@@ -87,6 +87,21 @@ are not from app code. Any other build warning is new and must be fixed.
 writing through would appear to work and then vanish on reload, so the type
 signature refuses that shape — the compiler is the guarantee, not review.
 
+**Daily reports and guests do not use `commit`.** They hold her longest typing
+and her photos, so `saveDailyLog`, `saveGuest` and `saveGuestLog` wait for the
+database, refuse when what is on file is not what the form opened with
+(`src/lib/dailyLogSave.ts`, `src/lib/guestSave.ts`), and leave the form open on
+a failure. A stored file is deleted only after the save or delete that drops it
+is confirmed.
+
+**Refreshes go through `src/lib/refresher.ts`.** An older read never replaces a
+newer one, a read that overlapped a write is taken again, and nothing read
+before a sign-out is applied after it. A write that refreshes from inside its
+own `sync` must pass `evenIfWriting: true`, or it waits for itself forever.
+
+**Pop-ups:** use `Modal`. It names itself and holds keyboard focus
+(`src/lib/useDialogFocus.ts`); any other full-screen dialog must use that hook.
+
 `src/lib/db.ts` holds the pure row↔domain mappers, so `tsc` catches a
 schema/domain mismatch at build time rather than at runtime against live data.
 

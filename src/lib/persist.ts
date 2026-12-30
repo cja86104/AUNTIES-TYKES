@@ -510,6 +510,11 @@ export const persist = {
   /** The guest's log, details and history go too: all are `on delete cascade`. */
   deleteGuest: (id: string) => run(supabase.from('guest_days').delete().eq('id', id).select()),
 
+  readDailyLog: async (id: string): Promise<DailyLog | null> => {
+    const [row] = await run(supabase.from('daily_logs').select('*').eq('id', id))
+    return row ? toDailyLog(row) : null
+  },
+
   dailyLog: (log: DailyLog, authorId: string | null) =>
     run(supabase.from('daily_logs').upsert(fromDailyLog(log, authorId)).select()),
 

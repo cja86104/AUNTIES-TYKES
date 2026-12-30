@@ -43,7 +43,7 @@ export function sameValue(a: unknown, b: unknown): boolean {
  * Only the database puts a code on an error, and it only answers with one after
  * rolling back. No code means the request or its answer was lost on the way.
  */
-function failure(error: unknown): SaveOutcome & { ok: false } {
+export function failure(error: unknown): SaveOutcome & { ok: false } {
   const message = error instanceof Error ? error.message : ''
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : ''
   const certain = typeof code === 'string' && code !== ''

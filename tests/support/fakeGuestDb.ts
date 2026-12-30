@@ -1,5 +1,6 @@
 /**
- * An in-memory stand-in for the few Supabase calls Ro's guest tools make. The
+ * An in-memory stand-in for the few Supabase calls Ro's guest and daily-log
+ * tools make. The
  * two functions behave like migrations 0032 and 0033 where these tests need
  * them to: version checks, and the log's expected-state check.
  */
@@ -16,7 +17,7 @@ const same = (a: unknown, b: unknown): boolean => {
 }
 
 export class FakeGuestDb {
-  tables: Record<string, Row[]> = { guest_days: [], guest_private: [], guest_logs: [], families: [], ai_audit_log: [] }
+  tables: Record<string, Row[]> = { guest_days: [], guest_private: [], guest_logs: [], families: [], ai_audit_log: [], children: [], daily_logs: [] }
   removedFiles: string[] = []
 
   storage = {
@@ -69,6 +70,11 @@ export class FakeGuestDb {
         }
         return query
       },
+      update: (patch: Row) => {
+        write = () => matching().map((r) => Object.assign(r, structuredClone(patch)))
+        return query
+      },
+      maybeSingle: () => Promise.resolve({ data: structuredClone(matching()[0] ?? null), error: null }),
       delete: () => {
         write = () => {
           const gone = matching()
