@@ -4,9 +4,9 @@ import { Button, Field, Input, Modal, Select, Textarea } from './ui'
 import FileUploader from './FileUploader'
 import { MOOD_OPTIONS } from '../data/moods'
 import { useStore } from '../store/useStore'
-import { audienceLabel } from '../lib/documentAudience'
-import { guestLogPayload, incidentErrors, type GuestLogForm, type IncidentForm } from '../lib/guests'
-import { bytes, fmtDate, nowISO, nowTime } from '../lib/helpers'
+import { guestLogPayload, guestViewers, incidentErrors, type GuestLogForm, type IncidentForm } from '../lib/guests'
+import { guestLogOnFile } from '../lib/guestSave'
+import { bytes, cx, fmtDate, nowISO, nowTime } from '../lib/helpers'
 import { removeDocumentFile } from '../lib/storage'
 import type { GuestDay, Incident, UploadedFileMeta } from '../types'
 
@@ -53,6 +53,8 @@ export default function GuestLogEditor({ guest, onClose }: { guest: GuestDay; on
   const [incidentOnFile] = useState(
     () => useStore.getState().guestPrivate.find((p) => p.guestId === guest.id)?.incident ?? null,
   )
+  /** What this form was written from, sharing included. The save is refused if any of it has changed. */
+  const [expected] = useState(() => guestLogOnFile(guest, onFile, incidentOnFile))
   const [form, setForm] = useState<GuestLogForm>({
     meals: onFile?.meals ?? '',
     naps: onFile?.naps ?? '',
@@ -71,7 +73,7 @@ export default function GuestLogEditor({ guest, onClose }: { guest: GuestDay; on
   const staged = useRef(new Set<string>())
   /** The form is gone: an upload that finishes now has nowhere to go. */
   const closed = useRef(false)
-  /** A save failed, so it may still have landed: from then on no staged file is deleted. */
+  /** The connection dropped mid-save, so it may have landed: from then on no staged file is deleted. */
   const unsure = useRef(false)
 
   useEffect(() => {
@@ -88,7 +90,8 @@ export default function GuestLogEditor({ guest, onClose }: { guest: GuestDay; on
   const isEdit = onFile !== undefined || incidentOnFile !== null
 
   const names = new Map(families.map((f) => [f.id, f.name]))
-  const seenBy = guest.visibleToParents ? audienceLabel(guest.audienceFamilyIds, names) : null
+  const viewers = guestViewers(expected.visible, expected.audience, names)
+  const seenBy = viewers === 'Only you' ? null : viewers
 
   const set = (key: Exclude<keyof GuestLogForm, 'attachments'>) => (e: { target: { value: string } }) => {
     const { value } = e.target
@@ -100,6 +103,8 @@ export default function GuestLogEditor({ guest, onClose }: { guest: GuestDay; on
   }
 
   const close = () => {
+    // A save on its way may list these photos: neither close nor delete under it.
+    if (saving) return
     closed.current = true
     if (!unsure.current) staged.current.forEach(discardFile)
     onClose()
@@ -137,10 +142,10 @@ export default function GuestLogEditor({ guest, onClose }: { guest: GuestDay; on
     setTried(true)
     if (uploading || saving || nothing || Object.keys(missing).length > 0) return
     setSaving(true)
-    const saved = await saveGuestLog(guest.id, payload, incidentToSave())
+    const saved = await saveGuestLog({ guestId: guest.id, log: payload, incident: incidentToSave(), expected })
     setSaving(false)
-    if (!saved) {
-      unsure.current = true
+    if (saved !== 'saved') {
+      if (saved === 'unsure') unsure.current = true
       return
     }
     // Whatever the saved log does not list is no longer needed: files she took off, and any left over here.
@@ -161,7 +166,7 @@ export default function GuestLogEditor({ guest, onClose }: { guest: GuestDay; on
       description={`${fmtDate(guest.date, 'EEEE, MMMM d')} · ${seenBy === null ? 'only you can see it' : `shared with: ${seenBy}`}`}
       footer={
         <>
-          <Button variant="ghost" onClick={close}>
+          <Button variant="ghost" onClick={close} disabled={saving}>
             Cancel
           </Button>
           <Button onClick={() => void save()} disabled={uploading || saving}>
@@ -170,7 +175,8 @@ export default function GuestLogEditor({ guest, onClose }: { guest: GuestDay; on
         </>
       }
     >
-      <div className="space-y-4">
+      {/* Off while saving, the uploader too: anything added now would be lost when the form closes. */}
+      <fieldset disabled={saving} className={cx('min-w-0 space-y-4', saving && 'pointer-events-none opacity-60')}>
         <Field label="Meals">
           <Textarea rows={2} value={form.meals} onChange={set('meals')} placeholder="Lunch: chicken and rice (most of it)" />
         </Field>
@@ -288,7 +294,7 @@ export default function GuestLogEditor({ guest, onClose }: { guest: GuestDay; on
             {isEdit ? 'Everything is blank. To remove this log, close this and use Delete.' : 'Fill in at least one section before saving.'}
           </p>
         )}
-      </div>
+      </fieldset>
     </Modal>
   )
 }

@@ -31,7 +31,7 @@
  * is now more real detail available to get wrong.
  */
 
-import type { Contact, EnrollmentChildDraft, LineItem } from '../../../src/types.js'
+import type { Contact, EnrollmentChildDraft, Incident, LineItem } from '../../../src/types.js'
 
 /* ------------------------------- brief shapes ------------------------------ */
 
@@ -113,6 +113,39 @@ export interface AttendanceBrief {
   checkIn: string | null
   checkOut: string | null
   note: string
+}
+
+/** A drop-in guest: not enrolled, no family on file (migration 0032). */
+export interface GuestBrief {
+  guestId: string
+  name: string
+  date: string
+  checkIn: string
+  checkOut: string | null
+  stillHere: boolean
+  /** What a past guest is still missing, or null. */
+  stillNeeds: 'no-check-out' | 'no-price' | 'unpaid' | null
+  note: string
+  /** Who can see the guest and their log, in words. */
+  seenBy: string
+  log: {
+    meals: string
+    naps: string
+    potty: string
+    mood: string
+    activities: string[]
+    notes: string
+    attachments: string[]
+  } | null
+  /** Never shown to any family. */
+  private: {
+    price: string
+    allergies: string
+    emergencyName: string
+    emergencyPhone: string
+    note: string
+    incident: Incident | null
+  }
 }
 
 export interface DailyLogBrief {

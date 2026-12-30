@@ -27,6 +27,7 @@ import { loadDays } from './schedules.js'
 import { ENROLLED_STATUSES } from '../../../src/lib/schedule.js'
 import { activeRules, describeRule, openCommitments } from './rules.js'
 import type { TriggerSweep } from './triggers.js'
+import { guestNumbers } from './tools/guests.js'
 import type { ToolContext } from './tools/kit.js'
 
 export interface TodayNumbers {
@@ -47,6 +48,8 @@ export interface TodayNumbers {
   comingBack: number
   /** Active children with no weekly schedule entered: unknown, not "off". */
   scheduleUnknown: number
+  /** Drop-in guests, who are in none of the counts above; null when they could not be read. */
+  guests: { hereNow: number; needAction: number } | null
   overdueInvoices: number
   unpaidNotYetDue: number
   totalOutstanding: number
@@ -185,9 +188,16 @@ const howYouRespond = (owner: string): string => `HOW YOU RESPOND
   announcement with announcement_list or the conversation with thread_list, then
   put it on a card with announcement_delete or thread_delete. A conversation goes
   with every message in it. It cannot be taken back — there is no trash and no
-  Undo for a delete — so never say it can be restored. Deleting anything else,
-  changing or deleting an invoice and changing settings you still cannot do at
-  all. Say so plainly if she asks.
+  Undo for a delete — so never say it can be restored. A drop-in guest entry can
+  be deleted the same way, with guest_delete. Deleting anything else, changing or
+  deleting an invoice and changing settings you still cannot do at all. Say so
+  plainly if she asks.
+  Drop-in guests are children who are not enrolled and belong to no family. Use
+  the guest tools for them: guest_list, guest_save, guest_log_write. Each save
+  needs her tap. She types a price per day because prices change, so never
+  suggest one. A guest is seen by only her unless she names who may see them, and
+  no family is ever told a guest's price, allergies or incident. Guests get no
+  invoice; the price and whether it was paid live on the guest.
 - What sending actually does, so you never promise more than happens: it puts the
   message in that family's parent portal, where they see it next time they look.
   It does not email or text them. If ${owner} needs someone reached right now, say
@@ -210,6 +220,7 @@ function numbersBlock(numbers: TodayNumbers): string {
   const lines = [
     `- ${numbers.activeChildren} children enrolled across ${numbers.families} families`,
     todayLine(numbers),
+    ...guestLines(numbers.guests),
     `- Invoices: ${numbers.overdueInvoices} overdue, ${numbers.unpaidNotYetDue} unpaid but not yet due, ` +
       `${money(numbers.totalOutstanding)} outstanding in total`,
     `- ${numbers.pendingEnrollments} enrollment ${numbers.pendingEnrollments === 1 ? 'submission' : 'submissions'} waiting on her`,
@@ -236,6 +247,21 @@ function todayLine(numbers: TodayNumbers): string {
   }
   const early = numbers.earlyCloseAt === null ? '' : `; closing early at ${numbers.earlyCloseAt}`
   return `- Today, by each child's schedule: ${parts.join(', ')}${early}`
+}
+
+/** Drop-in guests, said only when there is something to say. */
+function guestLines(guests: TodayNumbers['guests']): string[] {
+  if (guests === null) return ["- Drop-in guests could not be read just now — don't say there are none"]
+  const lines: string[] = []
+  if (guests.hereNow > 0) {
+    lines.push(`- ${guests.hereNow} drop-in ${guests.hereNow === 1 ? 'guest' : 'guests'} here now, on top of the children above`)
+  }
+  if (guests.needAction > 0) {
+    lines.push(
+      `- ${guests.needAction} past drop-in ${guests.needAction === 1 ? 'guest' : 'guests'} still missing a check-out, a price or a payment`,
+    )
+  }
+  return lines
 }
 
 function listBlock(title: string, items: string[], emptyLine: string, footer = ''): string {
@@ -422,6 +448,9 @@ export async function gatherPromptState(
   const commitments = await openCommitments(ctx)
   if (!commitments.ok) failures.push(commitments.error)
 
+  const guests = await guestNumbers(ctx)
+  if (typeof guests === 'string') failures.push(guests)
+
   const activeChildren = children.count ?? 0
 
   return {
@@ -442,6 +471,7 @@ export async function gatherPromptState(
         stillExpected: roster?.counts.due ?? 0,
         comingBack: roster?.counts.returning ?? 0,
         scheduleUnknown: roster?.unscheduled.length ?? 0,
+        guests: typeof guests === 'string' ? null : guests,
         overdueInvoices: overdue.length,
         unpaidNotYetDue,
         totalOutstanding: overdueOutstanding + futureOutstanding,

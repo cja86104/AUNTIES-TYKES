@@ -100,6 +100,10 @@ Notable actions: `checkIn`/`checkOut`/`markAbsent`,
 split day has several) and keep that day's `AttendanceRecord` as the summary.
 `markAbsent` refuses, with a toast, once a time has been recorded.
 
+`saveGuest`/`checkOutGuest`/`saveGuestLog`/`deleteGuest` are the exception to
+`commit`: they wait for the database, then re-hydrate, because a guest carries a
+version number and a price that must never look saved when they are not.
+
 `approveEnrollment` creates the family and its children from the submission and
 marks it approved. It does not create a login; that is a separate step.
 
@@ -150,8 +154,15 @@ laptop too. `useUnreadCounts()` feeds the badges.
   recorded day through `correct_attendance_day`, which writes the visits, the
   day summary and `attendance_corrections` rows in one transaction and refuses
   (`attendance_day_changed`) if the day changed since the editor read it.
-  Parents read only their own children's corrections (RLS joins `children` on
-  `current_family_id()`); the "New" cue uses `section_views.attendance_corrections`.
+  Only the owner can read corrections: migration 0031 removed the family policy
+  and took the table out of the realtime feed.
+- **Drop-in guests** (migrations 0032, 0033): `guest_days` and `guest_logs` hold
+  only what a chosen family may see; `guest_private` and `guest_corrections` are
+  the owner's alone. `family_can_see(visible, audience)` is the one visibility
+  rule for both shared tables and for log photos; `guestsForFamily` in
+  `src/lib/guests.ts` mirrors it for `useFamilyScope`. `save_guest` and
+  `save_guest_log` compare what is on file with what the writer saw, under a lock. The parents' "New" cue is
+  `section_views.guests`, counted on their Attendance badge.
 - **No self-registration.** No route, no link, no form. A parent account exists
   only because the owner created one.
 
@@ -178,7 +189,7 @@ by environment variables. Ro works through a fixed catalog of tools
 - **Reads** run immediately on the owner's own JWT, so RLS applies.
 - **Anything that changes data or reaches a family** only *proposes*. That
   covers sends, attendance, daily logs, calendar, schedule changes, payments,
-  families, logins, enrollment decisions and attendance corrections. The proposal is written to
+  families, logins, enrollment decisions, attendance corrections and drop-in guests. The proposal is written to
   `ai_audit_log` and shown as a card. The write happens in `execute.ts`, and
   only after her tap through `ai/confirm.ts`. Standing rules
   (`ai_standing_rules`) are checked at send time.

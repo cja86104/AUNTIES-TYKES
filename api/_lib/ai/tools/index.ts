@@ -25,6 +25,7 @@ import { familyTools } from './families.js'
 import { familyEditTools } from './familyEdits.js'
 import { deletionTools } from './deletions.js'
 import { draftTools } from './drafts.js'
+import { guestTools } from './guests.js'
 import { enrollmentTools } from './enrollments.js'
 import { readTools } from './reads.js'
 import { officeTools } from './office.js'
@@ -44,6 +45,7 @@ export const roTools: ToolSpec[] = [
   ...sendTools,
   ...deletionTools,
   ...recordTools,
+  ...guestTools,
   ...officeTools,
   ...scheduleTools,
   ...billingTools,

@@ -106,13 +106,35 @@
 - The component is `ParentGuests.tsx` (notice, list and dashboard hook). `newGuests` and `guestsForFamily` live in `src/lib/guests.ts`, where they can be tested; `useFamilyScope` exposes `guests`.
 - A log is folded away until the parent taps Read the log, so photos download only when wanted.
 
-### Task 5: Ro, guide and docs
+### Task 5: Ro, guide and docs — DONE 2026-12-29
 
 **Files:** Create `api/_lib/ai/tools/guests.ts`; modify `api/_lib/ai/tools/index.ts`, `api/_lib/ai/execute.ts`, `api/_lib/ai/projection.ts`, `src/data/roGuide.ts`, `CLAUDE.md`, `.claude/ARCHITECTURE.md`, `AI-ADMIN-ASSISTANT-PLAN.md`
 
 **Interfaces:** `guest_list` (read, by date), `guest_save` (add, check out, correct, price, paid, audience), `guest_log_write`, `guest_delete`. Every write only proposes; the write lives in `execute.ts` behind her tap and calls the Task 1 functions. A new guest is Only me unless she names who sees it, and the card always states who will.
 
-- [ ] **Step 1:** Implement with the readers in `kit.ts`, reusing `guestProblem` so Ro and the console refuse the same things. No existing tool changes.
-- [ ] **Step 2:** Ro Guide topic with examples ("Add a guest, Mia, 9:05 to 3:30, $55"); move `RO_GUIDE_UPDATED_AT` to the time of the change.
-- [ ] **Step 3:** CLAUDE.md: guests section (tables, the private-field rule, the two functions, billing separation).
-- [ ] **Step 4:** All checks, then a full review of the feature. Fix every finding. Stop for Chris's test run and push.
+- [x] **Step 1:** Implement with the readers in `kit.ts`, reusing `guestProblem` so Ro and the console refuse the same things. No existing tool changes.
+- [x] **Step 2:** Ro Guide topic with examples ("Add a guest, Mia, 9:05 to 3:30, $55"); move `RO_GUIDE_UPDATED_AT` to the time of the change.
+- [x] **Step 3:** CLAUDE.md: guests section (tables, the private-field rule, the two functions, billing separation).
+- [x] **Step 4:** All checks, then a full review of the feature. Fix every finding. Stop for Chris's test run and push.
+
+**Built differently from the plan:**
+- The three executors are in `api/_lib/ai/guestExecutors.ts`, registered in `execute.ts`.
+- `attendance_today`'s description now points at `guest_list`, and Ro's opening numbers mention guests here now and past guests still missing something.
+
+**Final review (2026-12-29).** The author's own pass found that a stale log form
+could erase an incident. An independent reviewer then raised 21 findings (7
+important, 14 minor), all fixed:
+
+- Saving: a lost answer, a retry, a stale form or closing mid-save can no longer
+  widen sharing, lose photos or overwrite someone else (`src/lib/guestSave.ts`).
+- Ro: null and unknown arguments never become changes, every family is named,
+  things can be emptied, and a late card is refused if what it showed changed.
+- Database: `0033_guest_hardening.sql` (expected-state check under a lock, no
+  implied "every family", refresh of open consoles without a signal to families,
+  a deleted guest forgotten in Ro's log).
+- Screens: strict comma prices, a warning when a paid price changes, a reason
+  when Out cannot work, guests in the week list and search count, forms that
+  outlive their list.
+- Tests: `tests/guestSave.test.ts`, `tests/roGuests.test.ts`, and an exact list
+  of the columns a family can be sent.
+- [ ] Chris runs 0033 in the Supabase SQL editor **before** pushing the app code.

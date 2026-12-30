@@ -18,6 +18,7 @@ import {
   incidentErrors,
   newGuests,
   guestTimesMoved,
+  guestViewers,
   parsePrice,
   type GuestTimes,
 } from '../src/lib/guests.ts'
@@ -119,9 +120,23 @@ void describe('parsePrice', () => {
     assert.deepEqual(parsePrice(' $55 '), { ok: true, amount: 55 })
     assert.deepEqual(parsePrice('1,055.50'), { ok: true, amount: 1055.5 })
     assert.deepEqual(parsePrice('0'), { ok: true, amount: 0 })
+    assert.deepEqual(parsePrice('55.5'), { ok: true, amount: 55.5 })
   })
   void it('refuses anything that is not a price', () => {
-    for (const text of ['-5', '5.555', 'fifty', '5e3', '.', '99999999']) assert.deepEqual(parsePrice(text), { ok: false })
+    for (const text of ['-5', '5.555', 'fifty', '5e3', '.', '99999999', '55,50', '1,2', '1,2345', ',5', '1,234,567']) assert.deepEqual(parsePrice(text), { ok: false })
+  })
+})
+
+void describe('guestViewers', () => {
+  const names = new Map([['a', 'Ames'], ['b', 'Brooks'], ['c', 'Chen'], ['d', 'Diaz']])
+  void it('names every family, however many', () => {
+    assert.equal(guestViewers(true, ['c', 'a', 'b'], names), 'Ames, Brooks, Chen')
+    assert.notEqual(guestViewers(true, ['a', 'b', 'c'], names), guestViewers(true, ['a', 'b', 'd'], names))
+  })
+  void it('never says more people can see it than can', () => {
+    assert.equal(guestViewers(false, null, names), 'Only you')
+    assert.equal(guestViewers(true, null, names), 'Every family')
+    assert.equal(guestViewers(true, ['gone'], names), 'Only you')
   })
 })
 

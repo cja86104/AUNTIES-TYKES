@@ -15,7 +15,7 @@
  */
 
 /** When the guide last changed. ISO timestamp, in the past. */
-export const RO_GUIDE_UPDATED_AT = '2026-12-17T16:35:24.000Z'
+export const RO_GUIDE_UPDATED_AT = '2026-12-30T01:11:50.000Z'
 
 export interface GuideTopic {
   /** Anchor id, and the key the page uses to pick an icon. */
@@ -141,6 +141,7 @@ export const TOPICS: GuideTopic[] = [
       'Parent messages waiting on a reply for more than 3 hours — urgent after a day.',
       'Incident reports a family has not confirmed reading, and documents families still need to acknowledge.',
       'Children checked out today with no daily log written.',
+      'Past guests still missing a check-out, a price or a payment.',
       'Inquiries with no follow-up after a week.',
       'New weekly schedules starting in the next 7 days.',
       'Ro only checks when you open her. She does not run in the background or message you on her own.',
@@ -183,6 +184,33 @@ export const TOPICS: GuideTopic[] = [
       'If a log already exists for that day, Ro adds to it — anything you do not mention stays as it was.',
       'Families only see the parts that were filled in.',
       'Photos and PDFs are added from the Daily Logs page. Ro cannot delete a log.',
+    ],
+  },
+  {
+    id: 'guests',
+    title: 'Drop-in guests',
+    intro:
+      'For a child who comes for the day but is not enrolled. Ro can add them, check them out, ' +
+      'write their log, and keep track of the price and whether it was paid.',
+    examples: [
+      'Add a guest, Mia. She just got here.',
+      'Add a guest for yesterday: Mia, in at 9:05, out at 3:30, $55.',
+      'Mia is going home.',
+      'Mia\'s mom paid the $55 in cash.',
+      'Write Mia\'s log: ate all her lunch, napped 1 to 2, played outside.',
+      'Let the Brooks family see Mia\'s day.',
+      'Take the note off Mia\'s day.',
+      'Which guests still owe me?',
+      'Who was here last Tuesday, guests too?',
+    ],
+    notes: [
+      'A guest is not linked to any family. They have their own list on Attendance and Daily Logs, and their own card on Billing.',
+      'Only you can see a guest unless you tell Ro who else may. The card always says who will see it before you tap.',
+      'No family ever sees the price, allergies, emergency contact, private note or an incident report, even if you share the guest.',
+      'You give the price each time. If you leave it out, the guest shows "No price yet" until you add one.',
+      'Guests do not get an invoice. The price and the payment are kept on the guest.',
+      'Photos are added from the Daily Logs page. Deleting a guest cannot be undone, and the card says so.',
+      'If something changes after Ro makes a card, such as who can see the guest, she will not use the old card. Just ask again.',
     ],
   },
   {
@@ -374,7 +402,7 @@ export const TOPICS: GuideTopic[] = [
 /* --------------------------------- limits ----------------------------------- */
 
 export const CANNOT_DO: string[] = [
-  'Delete anything except an announcement or a conversation — daily logs, calendar events, invoices, documents, families or inquiries. Use the console pages for that.',
+  'Delete anything except an announcement, a conversation or a drop-in guest — daily logs, calendar events, invoices, documents, families or inquiries. Use the console pages for that.',
   'Change or delete an invoice once it is created.',
   'Change your business settings, hours, rates or policies.',
   'Upload files or photos.',

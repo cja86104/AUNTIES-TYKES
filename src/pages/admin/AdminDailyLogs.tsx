@@ -17,6 +17,7 @@ import {
 import DailyLogCard from '../../components/DailyLogCard'
 import FileUploader from '../../components/FileUploader'
 import WeekPicker from '../../components/WeekPicker'
+import GuestLogEditor from '../../components/GuestLogEditor'
 import GuestLogsSection from '../../components/GuestLogsSection'
 import { MOOD_OPTIONS } from '../../data/moods'
 import { useStore } from '../../store/useStore'
@@ -249,12 +250,17 @@ export default function AdminDailyLogs() {
       .sort((a, b) => (a.date === b.date ? (a.checkIn < b.checkIn ? -1 : 1) : a.date < b.date ? 1 : -1))
   })()
   const guestsOnly = childFilter === GUESTS_TAB
+  /** The guest whose log is being written. Held here so the form outlives the list. */
+  const [writingGuest, setWritingGuest] = useState<GuestDay | null>(null)
 
   const logs = inScope
     .filter((l) => (childFilter === 'all' ? true : l.childId === childFilter))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
 
-  const weeks = useMemo(() => weeksWithItems(dailyLogs.map((l) => weekStartOf(l.date)), thisWeek), [dailyLogs, thisWeek])
+  const weeks = useMemo(
+    () => weeksWithItems([...dailyLogs, ...guestDays].map((item) => weekStartOf(item.date)), thisWeek),
+    [dailyLogs, guestDays, thisWeek],
+  )
 
   /** Picking a date also moves the week, so clearing the date lands on that week. */
   const pickDate = (value: string) => {
@@ -481,13 +487,14 @@ export default function AdminDailyLogs() {
           {searching ? (
             <p className="text-sm text-slate-500">
               Searching every week{dateFilter ? ` · ${fmtDate(dateFilter)}` : ''} · {inScope.length} found
+              {guestsInScope.length > 0 && `, and ${guestsInScope.length} ${guestsInScope.length === 1 ? 'guest' : 'guests'}`}
             </p>
           ) : dateFilter ? (
             <p className="text-sm text-slate-500">
               Showing {fmtDate(dateFilter, 'EEEE, MMM d, yyyy')} · clear the date to browse by week
             </p>
           ) : (
-            <WeekPicker week={week} thisWeek={thisWeek} weeks={weeks} onChange={setWeek} noun={['report', 'reports']} />
+            <WeekPicker week={week} thisWeek={thisWeek} weeks={weeks} onChange={setWeek} noun={guestDays.length > 0 ? ['report or guest', 'reports and guests'] : ['report', 'reports']} />
           )}
         </div>
       )}
@@ -591,7 +598,8 @@ export default function AdminDailyLogs() {
         </div>
       )}
 
-      {(guestsOnly || (childFilter === 'all' && guestsInScope.length > 0)) && <GuestLogsSection guests={guestsInScope} />}
+      {(guestsOnly || (childFilter === 'all' && guestsInScope.length > 0)) && <GuestLogsSection guests={guestsInScope} onWrite={setWritingGuest} />}
+      {writingGuest && <GuestLogEditor key={writingGuest.id} guest={writingGuest} onClose={() => setWritingGuest(null)} />}
 
       <Modal
         open={open}

@@ -45,6 +45,7 @@ import {
 import { emailInUse, LOGIN_SECRET, readPendingLogin } from './tools/accounts.js'
 import { familyWithEmail, readEnrollmentSnapshot } from './tools/enrollments.js'
 import { createParentAccount } from '../parentLogin.js'
+import { guestExecutors } from './guestExecutors.js'
 import { money } from './projection.js'
 import { readInt, readString, type ToolContext } from './tools/kit.js'
 import { attendanceId, mergeIncident, readIncidentArgs, stampTime, visitId } from './tools/records.js'
@@ -1852,6 +1853,7 @@ const executors: Executor[] = [
   unenrollFamilyExecutor,
   createParentLoginExecutor,
   decideEnrollmentExecutor,
+  ...guestExecutors,
 ]
 
 const byTool = new Map<string, Executor>(executors.map((executor) => [executor.tool, executor]))

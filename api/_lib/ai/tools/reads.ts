@@ -406,7 +406,9 @@ const attendanceToday: ToolSpec = {
     'scheduled (a drop-in). `scheduleUnknown` means nobody ever entered their schedule: ' +
     'say you do not know whether they are coming — NEVER call them absent or off. ' +
     '`notScheduled` is who is not due that day, with the reason. `closed` is set when ' +
-    'the daycare is closed. Use summary for "how many are here right now".',
+    'the daycare is closed. Use summary for "how many are here right now". Drop-in ' +
+    'GUESTS, who are not enrolled, are never in here: check guest_list as well when she ' +
+    'asks who is or was in the house.',
   parameters: schema({ date: { type: 'string', description: 'yyyy-MM-dd; defaults to today' } }),
   execute: async (args, ctx): Promise<ToolOutcome> => {
     const date = readDate(args, 'date') ?? ctx.today

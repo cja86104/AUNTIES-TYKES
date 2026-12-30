@@ -101,9 +101,12 @@ export type PriceCheck = { ok: true; amount: number | null } | { ok: false }
 
 /** Reads a typed price. Blank is null, "no price yet", which is not $0. */
 export function parsePrice(text: string): PriceCheck {
-  const cleaned = text.replace(/[$,\s]/g, '')
+  const cleaned = text.trim().replace(/^\$\s*/, '')
   if (cleaned === '') return { ok: true, amount: null }
-  return /^\d{1,6}(\.\d{1,2})?$/.test(cleaned) ? { ok: true, amount: Number(cleaned) } : { ok: false }
+  // A comma may only separate thousands: "55,50" is refused, never read as $5,550.
+  return /^(\d{1,6}|\d{1,3}(,\d{3}))(\.\d{1,2})?$/.test(cleaned)
+    ? { ok: true, amount: Number(cleaned.replace(',', '')) }
+    : { ok: false }
 }
 
 export type GuestPriceState = 'unpriced' | 'free' | 'unpaid' | 'paid'
@@ -162,6 +165,22 @@ export function guestsNeedingAction(
     .sort((a, b) =>
       a.guest.date === b.guest.date ? (a.guest.id < b.guest.id ? -1 : 1) : a.guest.date < b.guest.date ? 1 : -1,
     )
+}
+
+/**
+ * Who can see a guest, with every family named. A count ("3 families") would
+ * hide a wrong one, and swapping one family for another would look like no
+ * change at all. Families no longer on file see nothing, so they are left out.
+ */
+export function guestViewers(
+  visible: boolean,
+  audience: readonly string[] | null,
+  names: ReadonlyMap<string, string>,
+): string {
+  if (!visible) return 'Only you'
+  if (audience === null) return 'Every family'
+  const known = audience.flatMap((id) => names.get(id) ?? []).sort()
+  return known.length === 0 ? 'Only you' : known.join(', ')
 }
 
 /** One line of the owner's private history: only what changed. */

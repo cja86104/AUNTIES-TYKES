@@ -164,6 +164,49 @@ schema/domain mismatch at build time rather than at runtime against live data.
   Settings rate card is not a fallback — only its sibling discount is applied.
   (There is no public tuition estimator; nothing public reads the rate card.)
 
+## Drop-in guests — read before touching
+
+A guest is a child who is **not enrolled** (built 2026-12-29). Spec and plan:
+`docs/superpowers/specs|plans/2026-12-29-guest-check-in*`. Rules shared by the
+console and Ro live in `src/lib/guests.ts`.
+
+- A guest is linked to no family, child, schedule or invoice, and is in none of
+  the roster counts. One row in `guest_days` = one stay on one day; back later
+  is a second row.
+- **Never add a private field to `guest_days` or `guest_logs`.** A family the
+  guest is shared with receives the whole row. Price, paid, allergies, emergency
+  contact, private note and incident go in `guest_private`; changed times go in
+  `guest_corrections`. Neither has a family policy. `guest_private` is in the
+  realtime feed so an open console refreshes; row security keeps its events from
+  families. `tests/guestsMigration.test.ts` and `tests/guestPrivacy.test.ts`
+  guard this. A family's browser does receive the whole shared row, which
+  includes `version` (how many times it was saved) and the random ids of the
+  other families it is shared with: neither says anything private, and nothing
+  that would may join them.
+- Who sees a guest is one choice for the day and its log: only the owner (the
+  default), chosen families, or every family. The rule is `family_can_see` in
+  migration 0032 (both row policies and the photo policy) and `guestsForFamily`
+  in `src/lib/guests.ts`; change them together.
+- Every write goes through `save_guest` (refuses a stale `version`) or
+  `save_guest_log` (refuses when the log, the incident or who can see the guest
+  is not what the writer was looking at), from the console and from Ro alike.
+  The store actions wait for the database before the screen changes, unlike
+  `commit`, and go through `src/lib/guestSave.ts`, which works out whether a
+  save whose answer was lost actually landed. A failure that is not `certain`
+  may have landed: never delete a file it might list.
+- A Ro card saves only what it showed. If what it would replace or delete, or who
+  could read it, has changed by the time she taps, the executor refuses.
+  `tests/roGuests.test.ts` runs the real tools and executors. Families are always
+  named on a card (`guestViewers`), never counted.
+- Deleting a guest also clears their details from `ai_audit_log` (a trigger in
+  migration 0033); what Ro did and when stays.
+- An incident on a guest is the owner's alone. An incident with no log leaves no
+  `guest_logs` row, so a family cannot tell there was one.
+- No price typed is "No price yet", never $0; a typed 0 is "No charge". Guest
+  money has its own card on Billing and is never in the family invoice totals.
+- `readGuests` in `persist.ts` fails softly: if guests cannot be read, the rest
+  of the app still loads and the owner is told.
+
 ## Ro's voice — LOCKED, best speech speed (2026-10-14)
 
 Tested on the owner's iPhone and confirmed by Chris as the best speech speed

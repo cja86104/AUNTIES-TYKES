@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 import { Lock, NotebookPen, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { Badge, Button, Card, Modal } from './ui'
 import GuestLogCard from './GuestLogCard'
-import GuestLogEditor from './GuestLogEditor'
 import { useStore } from '../store/useStore'
 import { audienceLabel } from '../lib/documentAudience'
+import { guestLogOnFile } from '../lib/guestSave'
 import { fmtDate } from '../lib/helpers'
 import { removeDocumentFile } from '../lib/storage'
 import type { GuestDay } from '../types'
@@ -13,16 +13,17 @@ import type { GuestDay } from '../types'
 export interface GuestLogsSectionProps {
   /** The guests the page's week, date and search are showing, in order. */
   guests: readonly GuestDay[]
+  /** Opens the log form, which the page owns: the list can empty while she writes. */
+  onWrite: (guest: GuestDay) => void
 }
 
 /** Guests on the owner's Daily logs page: the logs written, and who still has none. */
-export default function GuestLogsSection({ guests }: GuestLogsSectionProps) {
+export default function GuestLogsSection({ guests, onWrite }: GuestLogsSectionProps) {
   const guestLogs = useStore((s) => s.guestLogs)
   const guestPrivate = useStore((s) => s.guestPrivate)
   const families = useStore((s) => s.families)
   const saveGuestLog = useStore((s) => s.saveGuestLog)
   const pushToast = useStore((s) => s.pushToast)
-  const [writing, setWriting] = useState<GuestDay | null>(null)
   const [confirming, setConfirming] = useState<GuestDay | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -37,9 +38,12 @@ export default function GuestLogsSection({ guests }: GuestLogsSectionProps) {
 
   const doDelete = async () => {
     if (!confirming || busy) return
-    const files = guestLogs.find((l) => l.guestId === confirming.id)?.attachments ?? []
+    const log = guestLogs.find((l) => l.guestId === confirming.id) ?? null
+    const incident = guestPrivate.find((p) => p.guestId === confirming.id)?.incident ?? null
+    const files = log?.attachments ?? []
     setBusy(true)
-    const done = await saveGuestLog(confirming.id, null, null)
+    const expected = guestLogOnFile(confirming, log, incident)
+    const done = (await saveGuestLog({ guestId: confirming.id, log: null, incident: null, expected })) === 'saved'
     setBusy(false)
     if (!done) return
     for (const file of files) {
@@ -78,7 +82,7 @@ export default function GuestLogsSection({ guests }: GuestLogsSectionProps) {
               <p className="text-sm text-slate-700">
                 <strong className="font-semibold text-slate-900">{guest.name}</strong> · {fmtDate(guest.date, 'EEE, MMM d')} · no log yet
               </p>
-              <Button size="sm" variant="outline" aria-label={`Write log for ${guest.name}`} onClick={() => setWriting(guest)}>
+              <Button size="sm" variant="outline" aria-label={`Write log for ${guest.name}`} onClick={() => onWrite(guest)}>
                 <NotebookPen size={14} /> Write log
               </Button>
             </div>
@@ -107,7 +111,7 @@ export default function GuestLogsSection({ guests }: GuestLogsSectionProps) {
                   </Badge>
                   <button
                     type="button"
-                    onClick={() => setWriting(guest)}
+                    onClick={() => onWrite(guest)}
                     aria-label={`Edit log for ${guest.name}`}
                     className="inline-flex min-h-[2.75rem] min-w-[2.75rem] items-center justify-center rounded-lg p-1.5 text-slate-400 transition hover:bg-white hover:text-[#3F8570] sm:min-h-0 sm:min-w-0"
                   >
@@ -127,8 +131,6 @@ export default function GuestLogsSection({ guests }: GuestLogsSectionProps) {
           ))}
         </div>
       )}
-
-      {writing && <GuestLogEditor key={writing.id} guest={writing} onClose={() => setWriting(null)} />}
 
       <Modal
         open={confirming !== null}

@@ -22,6 +22,7 @@ void describe('guests on the family side', () => {
   }
 
   void it('never passes an incident to a guest log', () => {
-    assert.doesNotMatch(read('src/components/ParentGuests.tsx'), /incident=/)
+    // Exactly these two props: nothing named incident, and no spread that could carry one.
+    assert.deepEqual(read('src/components/ParentGuests.tsx').match(/<GuestLogCard[^>]*>/g), ['<GuestLogCard guest={guest} log={log} />'])
   })
 })

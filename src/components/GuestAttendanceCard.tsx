@@ -4,8 +4,7 @@ import { Avatar, Badge, Button, Card, Modal } from './ui'
 import GuestLogEditor from './GuestLogEditor'
 import GuestPriceBadge from './GuestPriceBadge'
 import { useStore } from '../store/useStore'
-import { audienceLabel } from '../lib/documentAudience'
-import { guestsOn } from '../lib/guests'
+import { guestsOn, guestViewers } from '../lib/guests'
 import { fmtDate, fmtTime, todayISO } from '../lib/helpers'
 import type { GuestDay } from '../types'
 
@@ -26,8 +25,6 @@ export default function GuestAttendanceCard({ date, onEdit }: { date: string; on
   const familyNames = useMemo(() => new Map(families.map((f) => [f.id, f.name])), [families])
   const isToday = date === todayISO()
 
-  if (guests.length === 0) return null
-
   const doCheckOut = async (guest: GuestDay) => {
     setBusyId(guest.id)
     if (await checkOutGuest(guest.id)) pushToast({ title: `${guest.name} checked out` })
@@ -44,70 +41,76 @@ export default function GuestAttendanceCard({ date, onEdit }: { date: string; on
     setBusyId(null)
   }
 
+  // The log form and the delete question sit outside the list, so a change made
+  // elsewhere that empties the list never closes them under her.
   return (
-    <Card className="mt-6 overflow-hidden">
-      <div className="border-b border-slate-100 px-5 py-4">
-        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
-          <UserPlus size={18} className="text-[#3F8570]" /> Guests <Badge tone="neutral">{guests.length}</Badge>
-        </h2>
-        <p className="mt-1 text-xs text-slate-500">Drop-ins who are not enrolled. They are not counted with your children above.</p>
-      </div>
-      <ul className="divide-y divide-slate-100">
-        {guests.map((guest) => {
-          const details = guestPrivate.find((p) => p.guestId === guest.id)
-          const hasLog = guestLogs.some((l) => l.guestId === guest.id) || details?.incident != null
-          return (
-            <li key={guest.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-              <div className="flex min-w-[10rem] flex-1 items-center gap-3">
-                <Avatar name={guest.name} size="md" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-display text-sm font-bold text-slate-900">{guest.name}</p>
-                  <p className="text-xs text-slate-600">
-                    <span className="whitespace-nowrap">In {fmtTime(guest.checkIn)}</span> ·{' '}
-                    <span className="whitespace-nowrap">
-                      {guest.checkOut ? `Out ${fmtTime(guest.checkOut)}` : isToday ? 'Still here' : 'No check-out'}
-                    </span>
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                    {guest.visibleToParents ? <Eye size={12} /> : <EyeOff size={12} />}
-                    Seen by: {guest.visibleToParents ? audienceLabel(guest.audienceFamilyIds, familyNames) : 'only you'}
-                  </p>
-                  {guest.note && <p className="mt-0.5 text-xs italic text-slate-500">{guest.note}</p>}
-                  {details?.allergies && (
-                    <p className="mt-0.5 text-xs font-semibold text-rose-700">Allergies: {details.allergies}</p>
-                  )}
-                  {!isToday && guest.checkOut === null && (
-                    <button
-                      type="button"
-                      onClick={() => onEdit(guest)}
-                      className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100"
-                    >
-                      <Clock size={12} /> No check-out — add one
-                    </button>
-                  )}
-                </div>
-              </div>
-              <GuestPriceBadge details={details} />
-              <div className="flex shrink-0 basis-full flex-wrap gap-1.5 sm:basis-auto">
-                {isToday && guest.checkOut === null && (
-                  <Button size="sm" variant="outline" disabled={busyId === guest.id} onClick={() => void doCheckOut(guest)}>
-                    <LogOut size={14} /> Out
-                  </Button>
-                )}
-                <Button size="sm" variant="ghost" aria-label={`Edit guest ${guest.name}`} onClick={() => onEdit(guest)}>
-                  <Pencil size={14} /> Edit
-                </Button>
-                <Button size="sm" variant="ghost" aria-label={`${hasLog ? 'Edit' : 'Write'} log for ${guest.name}`} onClick={() => setWriting(guest)}>
-                  <NotebookPen size={14} /> {hasLog ? 'Edit log' : 'Write log'}
-                </Button>
-                <Button size="sm" variant="ghost" aria-label={`Delete guest ${guest.name}`} onClick={() => setConfirming(guest)}>
-                  <Trash2 size={14} />
-                </Button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+    <>
+      {guests.length > 0 && (
+        <Card className="mt-6 overflow-hidden">
+          <div className="border-b border-slate-100 px-5 py-4">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
+              <UserPlus size={18} className="text-[#3F8570]" /> Guests <Badge tone="neutral">{guests.length}</Badge>
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">Drop-ins who are not enrolled. They are not counted with your children above.</p>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {guests.map((guest) => {
+              const details = guestPrivate.find((p) => p.guestId === guest.id)
+              const hasLog = guestLogs.some((l) => l.guestId === guest.id) || details?.incident != null
+              return (
+                <li key={guest.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                  <div className="flex min-w-[10rem] flex-1 items-center gap-3">
+                    <Avatar name={guest.name} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-display text-sm font-bold text-slate-900">{guest.name}</p>
+                      <p className="text-xs text-slate-600">
+                        <span className="whitespace-nowrap">In {fmtTime(guest.checkIn)}</span> ·{' '}
+                        <span className="whitespace-nowrap">
+                          {guest.checkOut ? `Out ${fmtTime(guest.checkOut)}` : isToday ? 'Still here' : 'No check-out'}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                        {guest.visibleToParents ? <Eye size={12} className="shrink-0" /> : <EyeOff size={12} className="shrink-0" />}
+                        <span>Seen by: {guestViewers(guest.visibleToParents, guest.audienceFamilyIds, familyNames)}</span>
+                      </p>
+                      {guest.note && <p className="mt-0.5 text-xs italic text-slate-500">{guest.note}</p>}
+                      {details?.allergies && (
+                        <p className="mt-0.5 text-xs font-semibold text-rose-700">Allergies: {details.allergies}</p>
+                      )}
+                      {!isToday && guest.checkOut === null && (
+                        <button
+                          type="button"
+                          onClick={() => onEdit(guest)}
+                          className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100"
+                        >
+                          <Clock size={12} /> No check-out — add one
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <GuestPriceBadge details={details} />
+                  <div className="flex shrink-0 basis-full flex-wrap gap-1.5 sm:basis-auto">
+                    {isToday && guest.checkOut === null && (
+                      <Button size="sm" variant="outline" disabled={busyId === guest.id} onClick={() => void doCheckOut(guest)}>
+                        <LogOut size={14} /> Out
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" aria-label={`Edit guest ${guest.name}`} onClick={() => onEdit(guest)}>
+                      <Pencil size={14} /> Edit
+                    </Button>
+                    <Button size="sm" variant="ghost" aria-label={`${hasLog ? 'Edit' : 'Write'} log for ${guest.name}`} onClick={() => setWriting(guest)}>
+                      <NotebookPen size={14} /> {hasLog ? 'Edit log' : 'Write log'}
+                    </Button>
+                    <Button size="sm" variant="ghost" aria-label={`Delete guest ${guest.name}`} onClick={() => setConfirming(guest)}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+      )}
 
       {writing && <GuestLogEditor key={writing.id} guest={writing} onClose={() => setWriting(null)} />}
 
@@ -132,6 +135,6 @@ export default function GuestAttendanceCard({ date, onEdit }: { date: string; on
           could see them. It cannot be undone.
         </p>
       </Modal>
-    </Card>
+    </>
   )
 }

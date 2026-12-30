@@ -16,6 +16,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  UserPlus,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -30,6 +31,7 @@ const TOPIC_ICONS: Record<string, LucideIcon> = {
   notices: Bell,
   attendance: ClipboardCheck,
   logs: NotebookPen,
+  guests: UserPlus,
   messages: MessageSquare,
   schedules: CalendarClock,
   calendar: CalendarDays,

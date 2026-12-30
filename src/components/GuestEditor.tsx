@@ -4,7 +4,7 @@ import { Button, Field, Input, Modal, Select, Textarea } from './ui'
 import FamilyAudiencePicker, { type AudienceChoice } from './FamilyAudiencePicker'
 import { PAYMENT_METHODS } from './InvoiceView'
 import { useStore } from '../store/useStore'
-import { fmtDate, fmtTime, nowTime, todayISO, uid } from '../lib/helpers'
+import { fmtDate, fmtTime, money, nowTime, todayISO, uid } from '../lib/helpers'
 import { normalizeAudience } from '../lib/documentAudience'
 import {
   describeGuestCorrection,
@@ -112,6 +112,10 @@ export default function GuestEditor({ guest, date, onClose }: GuestEditorProps) 
     if (value === today && checkOut === '') setStillHere(true)
   }
 
+  const close = () => {
+    if (!saving) onClose()
+  }
+
   const save = async () => {
     setTried(true)
     if (blocked || saving) return
@@ -149,12 +153,12 @@ export default function GuestEditor({ guest, date, onClose }: GuestEditorProps) 
     <Modal
       open
       wide
-      onClose={onClose}
+      onClose={close}
       title={original === null ? 'Add a guest' : `Edit guest — ${original.name}`}
       description="A drop-in who is not enrolled. They are not linked to any family."
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={close} disabled={saving}>
             Cancel
           </Button>
           <Button onClick={() => void save()} disabled={saving}>
@@ -163,7 +167,8 @@ export default function GuestEditor({ guest, date, onClose }: GuestEditorProps) 
         </>
       }
     >
-      <div className="space-y-5">
+      {/* Off while saving: anything typed now would be lost when the form closes. */}
+      <fieldset disabled={saving} className="min-w-0 space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Guest's name" error={timesError === 'no-name' ? guestProblemMessage('no-name') : undefined}>
             <Input
@@ -327,6 +332,12 @@ export default function GuestEditor({ guest, date, onClose }: GuestEditorProps) 
                   Leave it blank if you have not decided yet. Type 0 if there is no charge.
                 </p>
               )}
+              {details?.paidOn != null && chargeable && paid && amount !== details.amount && (
+                <p className="mt-2 rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-900" role="status">
+                  This was marked paid at {money(details.amount)}. Saving marks the whole {money(amount)} as paid. If you are
+                  still owed the difference, untick Paid.
+                </p>
+              )}
             </fieldset>
 
             <fieldset className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
@@ -375,7 +386,7 @@ export default function GuestEditor({ guest, date, onClose }: GuestEditorProps) 
             </ul>
           </section>
         )}
-      </div>
+      </fieldset>
     </Modal>
   )
 }

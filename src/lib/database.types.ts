@@ -9,6 +9,7 @@
  * camelCase domain types in src/types.ts stay unchanged; src/lib/db.ts maps
  * between the two.
  */
+import type { GuestLogOnFile } from './guestSave'
 import type {
   Contact,
   EnrollmentChildDraft,
@@ -606,9 +607,9 @@ export type Database = {
         }
         Returns: number
       }
-      /** Migration 0032. Owner only. Null log = no log for families; the incident goes to guest_private. */
+      /** Migrations 0032, 0033. Owner only. Null log = no log for families; the incident goes to guest_private. */
       save_guest_log: {
-        Args: { p_guest_id: string; p_log: GuestLogJson | null; p_incident: Incident | null }
+        Args: { p_guest_id: string; p_log: GuestLogJson | null; p_incident: Incident | null; p_expected: GuestLogOnFile }
         Returns: undefined
       }
     }

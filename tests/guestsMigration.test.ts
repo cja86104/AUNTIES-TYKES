@@ -10,6 +10,8 @@ import { describe, it } from 'node:test'
 
 const sql = readFileSync(new URL('../supabase/migrations/0032_guests.sql', import.meta.url), 'utf8')
 
+const hardening = readFileSync(new URL('../supabase/migrations/0033_guest_hardening.sql', import.meta.url), 'utf8')
+
 /** The column list of one `create table`. */
 function tableBody(table: string): string {
   const found = new RegExp(`create table if not exists public\\.${table} \\(([\\s\\S]*?)\\n\\);`).exec(sql)
@@ -34,10 +36,16 @@ void describe('guests migration', () => {
     assert.deepEqual(policiesOn('guest_corrections'), ['admin_all'])
   })
 
-  void it('keeps private fields out of the tables a family can read', () => {
-    for (const table of ['guest_days', 'guest_logs']) {
-      assert.doesNotMatch(tableBody(table), /^\s*(allergies|emergency\w*|private_note|incident|amount|paid\w*|reason)\s/m)
-    }
+  void it('lists exactly what a family can be sent: a new column here must be a deliberate choice', () => {
+    const columns = (table: string): string[] =>
+      [...tableBody(table).matchAll(/^ {2}([a-z_]+)\s+(?:text|date|time|boolean|integer|timestamptz|jsonb|numeric|uuid)/gm)].map((m) => m[1] ?? '')
+    assert.deepEqual(columns('guest_days'), [
+      'id', 'name', 'date', 'check_in', 'check_out', 'note', 'visible_to_parents', 'audience_family_ids', 'shared_at', 'version', 'created_at',
+    ])
+    assert.deepEqual(columns('guest_logs'), [
+      'guest_id', 'meals', 'naps', 'potty', 'mood', 'activities', 'notes', 'attachments', 'author', 'created_at',
+    ])
+    assert.doesNotMatch(hardening, /add column/)
   })
 
   void it('hides a guest from every family unless the owner shares it', () => {
@@ -73,6 +81,24 @@ void describe('guests migration', () => {
       'attendance_corrections',
       'guests',
     ])
+  })
+
+  void it('0033 checks the log, incident and sharing under a lock before writing, with no way round it', () => {
+    assert.match(hardening, /drop function if exists public\.save_guest_log\(text, jsonb, jsonb\);/)
+    const body = hardening.slice(hardening.indexOf('create or replace function public.save_guest_log('))
+    const at = (text: string): number => {
+      const index = body.indexOf(text)
+      assert.ok(index > 0, text)
+      return index
+    }
+    assert.ok(at('for update') < at("raise exception 'guest_log_changed'"))
+    assert.ok(at("raise exception 'guest_log_changed'") < at("raise exception 'guest_sharing_changed'"))
+    assert.ok(at("raise exception 'guest_sharing_changed'") < at('delete from public.guest_logs'))
+  })
+
+  void it('0033 gives families nothing new to read', () => {
+    assert.doesNotMatch(hardening, /create policy|drop policy|disable row level security|security definer/)
+    assert.doesNotMatch(hardening, /add table public\.guest_corrections/)
   })
 
   void it('broadcasts only the two shareable tables', () => {

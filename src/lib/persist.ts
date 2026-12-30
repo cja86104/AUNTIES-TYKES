@@ -51,7 +51,8 @@ import {
   toGuestPrivate,
   toIncidentAck,
 } from './db'
-import type { CorrectionEntryJson, CorrectionVisitJson, GuestJson, GuestLogJson, GuestPrivateJson } from './database.types'
+import type { CorrectionEntryJson, CorrectionVisitJson } from './database.types'
+import { guestLogOnFile, type GuestLogOnFile, type GuestLogSave, type GuestOnFile, type GuestSave } from './guestSave'
 import type {
   Announcement,
   AttendanceCorrection,
@@ -66,7 +67,6 @@ import type {
   GuestDay,
   GuestLog,
   GuestPrivate,
-  Incident,
   IncidentAck,
   EnrollmentSubmission,
   Family,
@@ -124,14 +124,22 @@ export interface HydratedData {
   settings: Settings | null
 }
 
-class SupabaseError extends Error {}
+class SupabaseError extends Error {
+  /** Set only when the database itself answered, so nothing was saved. Empty when the connection failed. */
+  readonly code: string
+
+  constructor(message: string, code = '') {
+    super(message)
+    this.code = code
+  }
+}
 
 /** Unwrap a PostgREST result, turning `{ error }` into a thrown error. */
 async function run<T>(
-  query: PromiseLike<{ data: T | null; error: { message: string } | null }>,
+  query: PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>,
 ): Promise<NonNullable<T>> {
   const { data, error } = await query
-  if (error) throw new SupabaseError(error.message)
+  if (error) throw new SupabaseError(error.message, error.code)
   if (data === null || data === undefined) throw new SupabaseError('No data returned')
   return data
 }
@@ -427,13 +435,7 @@ export const persist = {
    * (migration 0032). Refused with `guest_changed` when the entry has been
    * saved by someone else since it was read.
    */
-  guest: (args: {
-    id: string
-    expectedVersion: number | null
-    guest: GuestJson
-    details: GuestPrivateJson | null
-    reason: string
-  }) =>
+  guest: (args: GuestSave) =>
     run(
       supabase.rpc('save_guest', {
         p_id: args.id,
@@ -444,10 +446,65 @@ export const persist = {
       }),
     ),
 
-  /** A guest's log and incident, together or not at all (migration 0032). */
-  guestLog: async (guestId: string, log: GuestLogJson | null, incident: Incident | null): Promise<void> => {
-    const { error } = await supabase.rpc('save_guest_log', { p_guest_id: guestId, p_log: log, p_incident: incident })
-    if (error) throw new SupabaseError(error.message)
+  /** One guest as it is on file right now, in the shape a save sends; null when there is none. */
+  readGuest: async (id: string): Promise<GuestOnFile | null> => {
+    const [days, details] = await Promise.all([
+      run(supabase.from('guest_days').select('*').eq('id', id)),
+      run(supabase.from('guest_private').select('*').eq('guest_id', id)),
+    ])
+    const [dayRow, ownRow] = [days[0], details[0]]
+    if (!dayRow) return null
+    const day = toGuestDay(dayRow)
+    const own = ownRow && toGuestPrivate(ownRow)
+    return {
+      version: day.version,
+      guest: {
+        name: day.name,
+        date: day.date,
+        checkIn: day.checkIn,
+        checkOut: day.checkOut,
+        note: day.note,
+        visible: day.visibleToParents,
+        audience: day.audienceFamilyIds,
+      },
+      details: own
+        ? {
+            allergies: own.allergies,
+            emergencyName: own.emergencyName,
+            emergencyPhone: own.emergencyPhone,
+            privateNote: own.privateNote,
+            amount: own.amount,
+            paidOn: own.paidOn,
+            paidMethod: own.paidMethod,
+          }
+        : null,
+    }
+  },
+
+  /** A guest's log, incident and sharing as they are on file right now; null when the guest is gone. */
+  readGuestLog: async (guestId: string): Promise<GuestLogOnFile | null> => {
+    const [days, logs, details] = await Promise.all([
+      run(supabase.from('guest_days').select('*').eq('id', guestId)),
+      run(supabase.from('guest_logs').select('*').eq('guest_id', guestId)),
+      run(supabase.from('guest_private').select('*').eq('guest_id', guestId)),
+    ])
+    const [dayRow, logRow] = [days[0], logs[0]]
+    if (!dayRow) return null
+    return guestLogOnFile(toGuestDay(dayRow), logRow && toGuestLog(logRow), details[0]?.incident ?? null)
+  },
+
+  /**
+   * A guest's log and incident, together or not at all. Refused when the log,
+   * the incident or who can see the guest is not as `expected` (migration 0033).
+   */
+  guestLog: async (args: GuestLogSave, author: string): Promise<void> => {
+    const { error } = await supabase.rpc('save_guest_log', {
+      p_guest_id: args.guestId,
+      p_log: args.log && { ...args.log, author },
+      p_incident: args.incident,
+      p_expected: args.expected,
+    })
+    if (error) throw new SupabaseError(error.message, error.code)
   },
 
   /** The guest's log, details and history go too: all are `on delete cascade`. */

@@ -10,11 +10,18 @@ import {
   signOut,
   subscribeToChanges,
 } from '../lib/persist'
-import type { GuestJson, GuestPrivateJson, SectionName } from '../lib/database.types'
+import type { SectionName } from '../lib/database.types'
 import { sanitizeWeeklySchedule, sortedBlocks } from '../lib/schedule'
 import { diffDay, problemMessage, summarizeDay, validateVisits, type VisitDraft } from '../lib/attendanceEdit'
 import { audienceGrantsNewAccess, normalizeAudience } from '../lib/documentAudience'
 import { guestProblem, guestProblemMessage } from '../lib/guests'
+import {
+  saveGuestLogSafely,
+  saveGuestSafely,
+  type GuestLogSave,
+  type GuestSave,
+  type SaveOutcome,
+} from '../lib/guestSave'
 import { openVisit, visitsOn } from '../lib/visits'
 import { clearViewUrls, removeDocumentFile } from '../lib/storage'
 import type {
@@ -39,12 +46,11 @@ import type {
   GuestCorrection,
   GuestDay,
   GuestLog,
-  GuestLogDraft,
   GuestPrivate,
-  Incident,
   Invoice,
   Language,
   Lead,
+  LogAttachment,
   NewAnnouncement,
   NewCalendarEvent,
   NewDailyLog,
@@ -162,18 +168,6 @@ export interface CorrectAttendanceInput {
   reason: string
 }
 
-/** One guest entry as the owner wants it saved. */
-export interface SaveGuestInput {
-  id: string
-  /** The version she was editing; null adds a new guest. */
-  expectedVersion: number | null
-  guest: GuestJson
-  /** Null leaves the price and private details exactly as they are. */
-  details: GuestPrivateJson | null
-  /** Her private reason for a time change. May be empty. */
-  reason: string
-}
-
 export interface StoreState extends DataSlice {
   user: SessionUser | null
   toasts: Toast[]
@@ -220,15 +214,17 @@ export interface StoreState extends DataSlice {
    * number and a price: neither may be shown as saved when it is not. Resolves
    * false (with a toast) when nothing was saved.
    */
-  saveGuest: (input: SaveGuestInput) => Promise<boolean>
+  saveGuest: (input: GuestSave) => Promise<boolean>
   /** Owner only: checks a guest who is here today out, now. */
   checkOutGuest: (id: string) => Promise<boolean>
   /**
    * Owner only: writes a guest's log and incident, replacing what was there.
    * A null log leaves families nothing to see; both null removes the log.
-   * Waits for the database, like `saveGuest`.
+   * Waits for the database, like `saveGuest`. Refused when the log, the incident
+   * or who can see the guest is no longer what the form was opened from.
+   * 'unsure' means it may have landed: delete no file it might list.
    */
-  saveGuestLog: (guestId: string, log: GuestLogDraft | null, incident: Incident | null) => Promise<boolean>
+  saveGuestLog: (args: GuestLogSave) => Promise<'saved' | 'refused' | 'unsure'>
   /** Owner only: removes a guest with their log, price, history and stored files. */
   deleteGuest: (id: string) => Promise<boolean>
 
@@ -454,26 +450,28 @@ export const useStore = create<StoreState>()((set, get) => {
     }
   }
 
-  /** Sends one guest save and turns every refusal into a toast. */
-  const pushGuest = async (args: Parameters<typeof persist.guest>[0]): Promise<boolean> => {
-    try {
-      await persist.guest(args)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : ''
-      const changed = message.includes('guest_changed')
-      // A first try that saved but whose answer was lost: the entry is there.
-      const already = message.includes('guest_days_pkey')
-      if (changed || already) await applyHydration().catch(() => undefined)
-      get().pushToast({
-        tone: 'error',
-        title: already ? 'That guest was already added' : 'The guest was not saved',
-        description: changed
-          ? 'This guest changed while you were editing. Reopen it to see the latest.'
-          : already
-            ? 'Open the entry in the list to change anything.'
-            : message.replace(/^save_guest: /, '') || 'Check your connection and try again.',
-      })
-      return already
+  /** Says plainly why a guest or a log was not saved. */
+  const toastNotSaved = (title: string, outcome: SaveOutcome & { ok: false }): void => {
+    get().pushToast({
+      tone: 'error',
+      title: outcome.certain ? title : 'That may not have saved',
+      description: !outcome.certain
+        ? 'The connection dropped. Check your signal and save again; it will not be added twice.'
+        : outcome.why === 'changed'
+          ? 'Someone changed it while you were writing. Copy anything you want to keep, close this and open it again.'
+          : outcome.why === 'sharing'
+            ? 'Who can see this guest changed while you were writing. Close this and open it again to see who would read it.'
+            : outcome.message || 'Please try again.',
+    })
+  }
+
+  /** Sends one guest save. Resolves true only when what she sent is what is on file. */
+  const pushGuest = async (args: GuestSave): Promise<boolean> => {
+    const outcome = await saveGuestSafely({ save: persist.guest, read: persist.readGuest }, args)
+    if (!outcome.ok) {
+      if (outcome.why === 'changed') await applyHydration().catch(() => undefined)
+      toastNotSaved('The guest was not saved', outcome)
+      return false
     }
     await refreshAfterGuestWrite()
     return true
@@ -808,7 +806,17 @@ export const useStore = create<StoreState>()((set, get) => {
     checkOutGuest: async (id) => {
       const state = get()
       const guest = state.guestDays.find((g) => g.id === id)
-      if (state.user?.role !== 'admin' || !guest || guest.checkOut !== null || guest.date !== todayISO()) return false
+      const cannot = !guest
+        ? 'They are no longer on file.'
+        : guest.checkOut !== null
+          ? 'They are already checked out.'
+          : guest.date !== todayISO()
+            ? 'That was an earlier day. Use Edit to add the time they left.'
+            : null
+      if (state.user?.role !== 'admin' || !guest || cannot !== null) {
+        state.pushToast({ tone: 'error', title: 'Not checked out', description: cannot ?? 'Only the owner can do that.' })
+        return false
+      }
       // If every family she chose has since been deleted, nobody can see this
       // entry any more: keep it that way rather than block the check-out.
       const audience = normalizeAudience(
@@ -832,35 +840,37 @@ export const useStore = create<StoreState>()((set, get) => {
         reason: '',
       })
     },
-    saveGuestLog: async (guestId, log, incident) => {
+    saveGuestLog: async (args) => {
       const state = get()
-      if (state.user?.role !== 'admin') return false
+      if (state.user?.role !== 'admin') return 'refused'
       const author = state.user.name || state.settings.businessName
-      try {
-        await persist.guestLog(guestId, log && { ...log, author }, incident)
-      } catch (error) {
-        const message = error instanceof Error ? error.message : ''
-        get().pushToast({
-          tone: 'error',
-          title: 'The guest log was not saved',
-          description: message.replace(/^save_guest_log: /, '') || 'Check your connection and try again.',
-        })
-        return false
+      const outcome = await saveGuestLogSafely(
+        { save: (save) => persist.guestLog(save, author), read: persist.readGuestLog },
+        args,
+      )
+      if (!outcome.ok) {
+        if (outcome.why !== 'other') await applyHydration().catch(() => undefined)
+        toastNotSaved('The guest log was not saved', outcome)
+        return outcome.certain ? 'refused' : 'unsure'
       }
       await refreshAfterGuestWrite()
-      return true
+      return 'saved'
     },
     deleteGuest: async (id) => {
       const state = get()
       if (state.user?.role !== 'admin') return false
-      const files = state.guestLogs.find((l) => l.guestId === id)?.attachments ?? []
+      let files: LogAttachment[]
       try {
-        await persist.deleteGuest(id)
+        // Read fresh, so a photo added from another tab or phone goes too.
+        const onFile = await persist.readGuestLog(id)
+        files = onFile?.log?.attachments ?? state.guestLogs.find((l) => l.guestId === id)?.attachments ?? []
+        // Already gone, perhaps from a try whose answer was lost: finish the job.
+        if (onFile !== null) await persist.deleteGuest(id)
       } catch (error) {
         get().pushToast({
           tone: 'error',
-          title: 'The guest was not deleted',
-          description: error instanceof Error ? error.message : 'Check your connection and try again.',
+          title: 'The guest may not have been deleted',
+          description: `${error instanceof Error ? error.message : 'The connection dropped'}. Try again to make sure.`,
         })
         return false
       }
