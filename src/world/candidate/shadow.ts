@@ -88,6 +88,8 @@ export function shadowStale(before: Float32Array | null, now: Float32Array): boo
     Math.hypot(...SUN.map(moved)) > SUN_STEP ||
     moved(DOOR) > 0.0005 ||
     moved(LEAF) > 0.004 ||
+    moved(24) > 0.004 || // autumn flower and grass changes
+    moved(25) > 0.004 || // fallen leaves under snow
     moved(BLOSSOM) > 0.004 ||
     moved(MAILBOX) > 0.5
   )

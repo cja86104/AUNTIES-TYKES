@@ -1,0 +1,89 @@
+{
+  "vertices": 5028,
+  "indices": 7542,
+  "min": [
+    -7.21999979019165,
+    0.07000000029802322,
+    -4.227900505065918
+  ],
+  "max": [
+    10.520000457763672,
+    3.7890000343322754,
+    4.287499904632568
+  ],
+  "palette": [
+    "trim",
+    "shutter",
+    "bonnet",
+    "wall",
+    "roof",
+    "stone",
+    "brick"
+  ],
+  "shadeOne": 200,
+  "tags": [
+    "solid"
+  ],
+  "anchors": {},
+  "groups": [
+    {
+      "name": "Bay casing and corbels",
+      "vertices": 696,
+      "triangles": 348,
+      "tag": "solid",
+      "swings": false
+    },
+    {
+      "name": "Carport gable",
+      "vertices": 468,
+      "triangles": 234,
+      "tag": "solid",
+      "swings": false
+    },
+    {
+      "name": "Eaves and returns",
+      "vertices": 216,
+      "triangles": 108,
+      "tag": "solid",
+      "swings": false
+    },
+    {
+      "name": "Lap siding and corner boards",
+      "vertices": 200,
+      "triangles": 100,
+      "tag": "solid",
+      "swings": false
+    },
+    {
+      "name": "Louvered shutters",
+      "vertices": 992,
+      "triangles": 496,
+      "tag": "solid",
+      "swings": false
+    },
+    {
+      "name": "Roof courses",
+      "vertices": 152,
+      "triangles": 76,
+      "tag": "solid",
+      "swings": false
+    },
+    {
+      "name": "Running bond",
+      "vertices": 2016,
+      "triangles": 1008,
+      "tag": "solid",
+      "swings": false
+    },
+    {
+      "name": "Triple sash",
+      "vertices": 288,
+      "triangles": 144,
+      "tag": "solid",
+      "swings": false
+    }
+  ],
+  "sha256": "1cc7030d15811fccf6ca9e30858eb9f0b191b9aebea815c60d0cdac27462815e",
+  "gzip": 23575,
+  "blender": "5.3.1"
+}

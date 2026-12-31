@@ -72,12 +72,33 @@ for (const [name, answer] of [
   })
 }
 
-test('candidate: without candidate=1 the export is never fetched', async ({ page }) => {
+test('candidate: damaged architecture is identified before drawing', async ({ page }) => {
+  await page.route('**/architecture.bin*', (route) => route.fulfill({ status: 200, body: 'truncated' }))
+  await page.goto(WALK)
+  await expect(page.getByTestId('candidate-failure')).toContainText('architecture.bin')
+  await expect(page.locator('canvas')).toHaveCount(0)
+})
+
+test('candidate: a missing tree layer is reported before drawing', async ({ page }) => {
+  await page.route('**/trees.bin*', (route) => route.fulfill({ status: 404, body: '' }))
+  await page.goto(WALK)
+  await expect(page.getByTestId('candidate-failure')).toContainText('trees.bin')
+  await expect(page.locator('canvas')).toHaveCount(0)
+})
+
+test('candidate: a damaged garden is reported before drawing', async ({ page }) => {
+  await page.route('**/garden.bin*', route => route.fulfill({ status: 200, body: 'truncated' }))
+  await page.goto(WALK)
+  await expect(page.getByTestId('candidate-failure')).toContainText('garden.bin')
+  await expect(page.locator('canvas')).toHaveCount(0)
+})
+
+test('candidate: without candidate=1 no Blender export is fetched', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (request) => asked.push(request.url()))
   await page.goto('/__world-lab?walk=1&date=2026-07-15&minutes=720')
   await page.waitForFunction(() => window.__world?.ready === true, undefined, { timeout: 15_000 })
-  expect(asked.filter((url) => url.includes('entrance.bin'))).toEqual([])
+  expect(asked.filter((url) => /(?:entrance|architecture|trees|garden)\.bin/.test(url))).toEqual([])
 })
 
 /** Mean brightness, 0 to 1, of a small patch round a point of the picture. */

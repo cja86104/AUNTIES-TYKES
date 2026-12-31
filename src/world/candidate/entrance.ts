@@ -9,6 +9,7 @@ import { PALETTE } from '../palette.ts'
 import type { SceneSpec } from '../sceneSpec.ts'
 import { YARD_LAYOUT } from '../scenes/yard.ts'
 import type { Rgb, Vec3 } from '../types.ts'
+import { removeTreeBlock, treeBindings } from './trees.ts'
 import type { EntranceAsset } from './asset.ts'
 
 /** The space round the front door that the Blender model fills (the built-in awning and ivy start a little behind the wall). */
@@ -69,28 +70,53 @@ function anchor(asset: EntranceAsset, name: string): Vec3 {
 /** The anchors the site already uses that the new entrance places itself. */
 const SITE_ANCHORS = ['door', 'doorTopLeft', 'doorBottomRight', 'doorSign', 'mailbox', 'mailboxFlag'] as const
 
-export function withEntrance(yard: SceneSpec, asset: EntranceAsset): SceneSpec {
+export function withEntrance(yard: SceneSpec, asset: EntranceAsset, architecture?: EntranceAsset, trees?: EntranceAsset, garden?: EntranceAsset): SceneSpec {
   if (yard.lettering === undefined) throw new Error('The yard has no lettering to hang on the door')
-  const kept = without(yard.buffer, entranceVertices(yard.buffer))
-  const vertexCount = kept.vertexCount + asset.vertexCount
+  const drop = entranceVertices(yard.buffer)
+  if (garden) {
+    // The live hedge block ends where the tree block starts. Keep all other snow caps.
+    const { vertices, vertexCount } = yard.buffer
+    const painted = (i: number, color: Rgb) => color.every((v, k) => vertices[i * STRIDE + 6 + k] === Math.fround(v))
+    let hedge = false
+    for (let i = 0; i < vertexCount; i++) {
+      if (painted(i, PALETTE.boxwood)) hedge = true
+      if (hedge && painted(i, PALETTE.trunk)) hedge = false
+      const stone = painted(i, PALETTE.stone) && (vertices[i * STRIDE + 2] ?? 0) > 4.7
+      if (stone || painted(i, PALETTE.grassStripe) ||
+          (hedge && (painted(i, PALETTE.boxwood) || vertices[i * STRIDE + 9] === TAG.snowCap))) drop[i] = true
+    }
+  }
+  if (trees) removeTreeBlock(yard.buffer, drop)
+  const kept = without(yard.buffer, drop)
+  const layers = architecture ? [asset, architecture] : [asset]
+  if (trees) layers.push(trees)
+  if (garden) layers.push(garden)
+  const vertexCount = layers.reduce((n, layer) => n + layer.vertexCount, kept.vertexCount)
   if (vertexCount > 65535) throw new RangeError(`The scene has ${vertexCount} vertices; the limit is 65535`)
   const vertices = new Float32Array(vertexCount * STRIDE)
   vertices.set(kept.vertices)
-  for (let i = 0; i < asset.vertexCount; i += 1) {
-    const o = (kept.vertexCount + i) * STRIDE
-    vertices.set(asset.positions.subarray(i * 3, i * 3 + 3), o)
-    vertices.set(asset.normals.subarray(i * 3, i * 3 + 3), o + 3)
-    vertices.set(asset.colors.subarray(i * 3, i * 3 + 3), o + 6)
-    vertices[o + 9] = asset.tags[i] ?? TAG.solid
-    vertices[o + 10] = asset.variations[i] ?? 0
-  }
-  const indices = new Uint16Array(kept.indices.length + asset.indices.length)
+  const indices = new Uint16Array(layers.reduce((n, layer) => n + layer.indices.length, kept.indices.length))
   indices.set(kept.indices)
-  asset.indices.forEach((index, i) => {
-    indices[kept.indices.length + i] = kept.vertexCount + index
-  })
+  let base = kept.vertexCount
+  let start = kept.indices.length
+  for (const layer of layers) {
+    for (let i = 0; i < layer.vertexCount; i += 1) {
+      const o = (base + i) * STRIDE
+      vertices.set(layer.positions.subarray(i * 3, i * 3 + 3), o)
+      vertices.set(layer.normals.subarray(i * 3, i * 3 + 3), o + 3)
+      vertices.set(layer.colors.subarray(i * 3, i * 3 + 3), o + 6)
+      vertices[o + 9] = layer.tags[i] ?? TAG.solid
+      vertices[o + 10] = layer.variations[i] ?? 0
+    }
+    layer.indices.forEach((index, i) => {
+      indices[start + i] = base + index
+    })
+    base += layer.vertexCount
+    start += layer.indices.length
+  }
   return {
     ...yard,
+    ...(trees ? treeBindings(yard.lights, trees) : {}),
     buffer: { vertices, indices, vertexCount },
     porchLight: anchor(asset, 'porchLight'),
     door: { hinge: anchor(asset, 'door.hinge') },

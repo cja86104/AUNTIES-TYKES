@@ -20,10 +20,27 @@ function exchange(source: string, changes: readonly (readonly [string, string])[
 const SWINGS = 'if (abs(aTag - 11.0) < 0.05 || abs(aTag - 16.0) < 0.05) {'
 
 const VERTEX = exchange(SCENE_VERTEX, [
+  // All vertices in one plant share a threshold. Cull whole flowers in both passes.
+  ['  vec3 p = aPos;', `  vec3 p = aPos;
+  float coverage = 1.0;
+  if (aTag == ${CANDIDATE_TAG.spring}.0) coverage = max(S_BLOSSOM, 0.42 * S_LEAF * (1.0 - S_TURN));
+  if (aTag == ${CANDIDATE_TAG.summer}.0) coverage = S_LEAF * (1.0 - 0.7 * S_TURN) * (1.0 - S_BLOSSOM);
+  if (aTag == ${CANDIDATE_TAG.autumn}.0) coverage = max(S_TURN, 0.46) * S_LEAF;
+  if (aTag == ${CANDIDATE_TAG.litter}.0) coverage = S_TURN * (1.0 - S_LEAF) * (1.0 - S_SNOW);
+  if (aTag == ${CANDIDATE_TAG.seedHead}.0) coverage = max(S_LEAF, S_TURN);
+  if (aVar > coverage) p.y = -100.0;`],
   [SWINGS, `if (abs(aTag - 11.0) < 0.05 || abs(aTag - 16.0) < 0.05 || abs(aTag - ${CANDIDATE_TAG.doorMetal}.0) < 0.05) {`],
 ])
 
-export const LIT_VERTEX = VERTEX
+// One breeze across neighboring fans. Keep the cached depth pass at rest.
+export const LIT_VERTEX = exchange(VERTEX, [
+  ['  vec3 n = aNormal;', `  if (abs(aTag - 12.0) < 0.05 || abs(aTag - ${CANDIDATE_TAG.mapleWood}.0) < 0.05) {
+    float wave = sin(1.17 * uTime + p.x * 0.76 + p.z * 0.48);
+    float bend = S_LEAF * smoothstep(1.6, 4.8, p.y) * (0.048 * wave + 0.018 * sin(2.3 * uTime + p.z));
+    p.xz += vec2(bend, 0.45 * bend);
+  }
+  vec3 n = aNormal;`],
+])
 
 /**
  * The same yard seen from the sun, depth only. What the season has taken away
@@ -51,6 +68,41 @@ void main() {}
 `
 
 export const LIT_FRAGMENT = exchange(SCENE_FRAGMENT, [
+  ['  vec3 base = vColor;', `  vec3 base = vColor;
+  vec2 ground = vWorld.xz;
+  if (tag == 13 && ground.x >= -7.05 && ground.x <= 6.9 && ground.y >= 3.5) discard;
+  if (tag >= ${CANDIDATE_TAG.lawn} && tag <= ${CANDIDATE_TAG.seedHead}) {
+    vec3 grain = fract(floor(ground.xyx * 48.0) * 0.1031);
+    grain += dot(grain, grain.yzx + 33.33);
+    float fleck = fract((grain.x + grain.y) * grain.z);
+    float cold = max(S_TURN, 1.0 - S_LEAF);
+    if (tag == ${CANDIDATE_TAG.lawn}) {
+      float stripe = smoothstep(-0.3, 0.3, cos((ground.y - 4.9) * 2.856));
+      float lawnEdge = smoothstep(-7.05, -5.0, ground.x);
+      vec3 mown = base * vec3(0.87,0.92,0.84) * (1.0 - stripe * 0.105 + fleck * 0.045);
+      base = mix(base, mix(mown, uCanopy[1], 0.21 * cold), lawnEdge);
+    }
+    if (tag == ${CANDIDATE_TAG.mulch}) base *= 0.81 + fleck * 0.34;
+    if (tag == ${CANDIDATE_TAG.paver}) base *= (0.88 + fleck * 0.07 + 0.05 * vVar) * mix(0.54, 1.0, smoothstep(0.055,0.085,vWorld.y));
+    if (tag == ${CANDIDATE_TAG.hedge}) base *= 0.92 + 0.1 * fleck;
+    if (tag == ${CANDIDATE_TAG.stalk} || tag == ${CANDIDATE_TAG.blade}) {
+      base = mix(base, uCanopy[1], cold * (0.46 + 0.24 * vVar));
+    }
+    if (tag != ${CANDIDATE_TAG.paver} && tag != ${CANDIDATE_TAG.hedge} && S_SNOW > 0.0) {
+      float melt = 0.12 + 0.67 * smoothstep(0.2,4.5,abs(ground.y - 4.6));
+      float patchiness = 0.07 * sin(ground.x * 3.2 + ground.y) + 0.035 * sin(ground.y * 6.1) + fleck * 0.03;
+      float depth = smoothstep(melt + patchiness - 0.05, melt + patchiness + 0.05, S_SNOW);
+      if (tag == ${CANDIDATE_TAG.blade} && vWorld.y < 0.16 * depth) discard;
+      if (tag <= ${CANDIDATE_TAG.pebble}) base = mix(base, uSnow, depth);
+    }
+  }`],
+  // Preserve facets on shared-vertex foliage without splitting every leaf into separate triangles.
+  ['  int tag = int(floor(vTag + 0.001));', `  int tag = int(floor(vTag + 0.001));
+  vec3 facet = cross(dFdx(vWorld), dFdy(vWorld));`],
+  ['  vec3 n = normalize(vNormal);', `  vec3 n = normalize(vNormal);
+  if ((tag == 1 || tag == 12) && dot(facet, facet) > 0.0) {
+    n = normalize(n + 0.82 * normalize(facet));
+  }`],
   ['precision highp float;\n', 'precision highp float;\nprecision highp sampler2DShadow;\n'],
   [
     'float backpack(int i) {',
@@ -102,6 +154,10 @@ float backpack(int i) {`,
   // The sunlit ground throws warm light back up under eaves and awnings.
   light += S_SUN_COLOR * S_SUN_I * max(sunward.y, 0.0) * vec3(0.36, 0.32, 0.25) * (0.55 - 0.45 * n.y);
   vec3 toEye = normalize(uEye - vWorld);
+  if (tag == 12) {
+    float rim = pow(max(dot(-sunward, toEye), 0.0), 3.0);
+    light += vec3(0.55, 0.18, 0.08) * rim * S_SUN_I;
+  }
   float polish = tag == ${CANDIDATE_TAG.doorMetal} ? 1.0 : tag == ${CANDIDATE_TAG.metal} ? 0.35 : tag == 3 ? 0.3 : 0.0;
   vec3 glint = vec3(0.0);
   if (polish > 0.0) {

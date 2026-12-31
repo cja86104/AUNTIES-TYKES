@@ -1,0 +1,204 @@
+{
+  "deltaIndices": true,
+  "vertices": 12216,
+  "indices": 37212,
+  "min": [
+    -7.050000190734863,
+    -0.014999999664723873,
+    3.3399999141693115
+  ],
+  "max": [
+    11.170000076293945,
+    1.2999999523162842,
+    10.199999809265137
+  ],
+  "palette": [
+    "soil",
+    "ivy",
+    "boxwood",
+    "canopyOrange",
+    "mapleSpring",
+    "canopyGold",
+    "sidewalk",
+    "grassStripe",
+    "grass",
+    "fence",
+    "canopyRose",
+    "blossom",
+    "path",
+    "roof",
+    "trunk",
+    "snow",
+    "grassShade",
+    "canopyGreen"
+  ],
+  "shadeOne": 190,
+  "tags": [
+    "mulch",
+    "hedge",
+    "litter",
+    "paver",
+    "spring",
+    "autumn",
+    "blade",
+    "lawn",
+    "summer",
+    "pebble",
+    "seedHead",
+    "snowCap",
+    "stalk"
+  ],
+  "anchors": {},
+  "groups": [
+    {
+      "name": "Bay border",
+      "vertices": 95,
+      "triangles": 144,
+      "tag": "mulch",
+      "swings": false
+    },
+    {
+      "name": "Boxwood",
+      "vertices": 1554,
+      "triangles": 2184,
+      "tag": "hedge",
+      "swings": false
+    },
+    {
+      "name": "Drive north",
+      "vertices": 95,
+      "triangles": 144,
+      "tag": "mulch",
+      "swings": false
+    },
+    {
+      "name": "Drive south",
+      "vertices": 95,
+      "triangles": 144,
+      "tag": "mulch",
+      "swings": false
+    },
+    {
+      "name": "Drive verge",
+      "vertices": 95,
+      "triangles": 144,
+      "tag": "mulch",
+      "swings": false
+    },
+    {
+      "name": "Fallen leaves",
+      "vertices": 693,
+      "triangles": 630,
+      "tag": "litter",
+      "swings": false
+    },
+    {
+      "name": "Flagstones",
+      "vertices": 297,
+      "triangles": 473,
+      "tag": "paver",
+      "swings": false
+    },
+    {
+      "name": "Flower hearts",
+      "vertices": 396,
+      "triangles": 540,
+      "tag": "spring",
+      "swings": false
+    },
+    {
+      "name": "Flower hearts.001",
+      "vertices": 396,
+      "triangles": 540,
+      "tag": "autumn",
+      "swings": false
+    },
+    {
+      "name": "Ground cover",
+      "vertices": 605,
+      "triangles": 825,
+      "tag": "hedge",
+      "swings": false
+    },
+    {
+      "name": "Leaf sprays",
+      "vertices": 972,
+      "triangles": 324,
+      "tag": "blade",
+      "swings": false
+    },
+    {
+      "name": "Mown bank",
+      "vertices": 512,
+      "triangles": 930,
+      "tag": "lawn",
+      "swings": false
+    },
+    {
+      "name": "Petals autumn",
+      "vertices": 468,
+      "triangles": 432,
+      "tag": "autumn",
+      "swings": false
+    },
+    {
+      "name": "Petals spring",
+      "vertices": 468,
+      "triangles": 432,
+      "tag": "spring",
+      "swings": false
+    },
+    {
+      "name": "Petals summer",
+      "vertices": 612,
+      "triangles": 576,
+      "tag": "summer",
+      "swings": false
+    },
+    {
+      "name": "River stones",
+      "vertices": 770,
+      "triangles": 1050,
+      "tag": "pebble",
+      "swings": false
+    },
+    {
+      "name": "Seed heads",
+      "vertices": 396,
+      "triangles": 540,
+      "tag": "seedHead",
+      "swings": false
+    },
+    {
+      "name": "Snow pillows",
+      "vertices": 812,
+      "triangles": 1134,
+      "tag": "snowCap",
+      "swings": false
+    },
+    {
+      "name": "Stalks",
+      "vertices": 864,
+      "triangles": 432,
+      "tag": "stalk",
+      "swings": false
+    },
+    {
+      "name": "Tufts",
+      "vertices": 1926,
+      "triangles": 642,
+      "tag": "blade",
+      "swings": false
+    },
+    {
+      "name": "West border",
+      "vertices": 95,
+      "triangles": 144,
+      "tag": "mulch",
+      "swings": false
+    }
+  ],
+  "sha256": "e984dc261a2b3270505b52d08f2bcb36ffe6bb23b3a4058677dd44b4c25d23d1",
+  "gzip": 71203,
+  "blender": "5.3.1"
+}

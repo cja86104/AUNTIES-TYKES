@@ -9,10 +9,13 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
+import { gzipSync } from 'node:zlib'
 import { decodeEntrance } from '../src/world/candidate/asset.ts'
 import { CORNER, entranceVertices, withEntrance } from '../src/world/candidate/entrance.ts'
 import { CANDIDATE_TAG } from '../src/world/candidate/tags.ts'
 import { STRIDE, TAG } from '../src/world/geometry.ts'
+import { PARTICLE_STRIDE } from '../src/world/particles.ts'
+import { seasonOn } from '../src/world/season.ts'
 import { buildYard, YARD_LAYOUT } from '../src/world/scenes/yard.ts'
 
 const FOLDER = 'src/world/candidate'
@@ -35,6 +38,183 @@ const manifest = JSON.parse(readFileSync(join(FOLDER, 'entrance.manifest.json'),
 const asset = decodeEntrance(bytes())
 const live = buildYard(1)
 const yard = withEntrance(live, asset)
+
+void describe('Phase 3 architectural layer', () => {
+  const source = Uint8Array.from(readFileSync(join(FOLDER, 'architecture.bin')))
+  const detail = decodeEntrance(copyOf(source))
+  const full = withEntrance(live, asset, detail)
+
+  void it('matches the Blender manifest and combined delivery limits', () => {
+    const record: unknown = JSON.parse(readFileSync(join(FOLDER, 'architecture.manifest.json'), 'utf8'))
+    assert.ok(typeof record === 'object' && record !== null && 'sha256' in record &&
+      'groups' in record && 'vertices' in record && 'indices' in record)
+    assert.equal(createHash('sha256').update(source).digest('hex'), record.sha256)
+    assert.deepEqual(detail.groups, record.groups)
+    assert.equal(detail.vertexCount, record.vertices)
+    assert.equal(detail.indices.length, record.indices)
+    assert.ok(gzipSync(file).length + gzipSync(source).length <= 300_000)
+    assert.ok(full.buffer.vertexCount <= 60_000)
+    assert.equal(full.buffer.vertexCount, yard.buffer.vertexCount + detail.vertexCount)
+  })
+
+  void it('keeps the approved entry, seasonal geometry and attachments intact', () => {
+    const { buffer, ...bindings } = full
+    assert.deepEqual({ ...bindings, buffer: yard.buffer }, yard)
+    assert.deepEqual(buffer.vertices.subarray(0, yard.buffer.vertices.length), yard.buffer.vertices)
+    assert.deepEqual(buffer.indices.subarray(0, yard.buffer.indices.length), yard.buffer.indices)
+    assert.ok(detail.tags.every((tag) => tag === TAG.solid))
+    assert.ok(buffer.vertices.every(Number.isFinite))
+    detail.indices.forEach((index, i) => {
+      assert.equal(buffer.indices[yard.buffer.indices.length + i], index + yard.buffer.vertexCount)
+    })
+  })
+
+  void it('keeps the new roof below the live snow planes and trim clear of the door swing', () => {
+    const { height, rise, depth, overhang } = YARD_LAYOUT.house
+    for (let i = 0; i < detail.vertexCount; i += 1) {
+      const [x = NaN, y = NaN, z = NaN] = detail.positions.subarray(i * 3, i * 3 + 3)
+      const pitch = height + rise * (1 - Math.abs(z) / (depth / 2 + overhang))
+      if (Math.abs(z) <= 4.2) assert.ok(y < pitch + 0.06, `roof at ${x},${y},${z}`)
+      assert.ok(x < -1.2 || x > 0 || y > 2.25 || z < YARD_LAYOUT.front)
+    }
+  })
+})
+
+void describe('Phase 4 seasonal trees', () => {
+  const architecture = Uint8Array.from(readFileSync(join(FOLDER, 'architecture.bin')))
+  const source = Uint8Array.from(readFileSync(join(FOLDER, 'trees.bin')))
+  const trees = decodeEntrance(copyOf(source))
+  const previous = withEntrance(live, asset, decodeEntrance(copyOf(architecture)))
+  const full = withEntrance(live, asset, decodeEntrance(copyOf(architecture)), trees)
+
+  void it('replaces the old trees within the total vertex and transfer limits', () => {
+    const record: unknown = JSON.parse(readFileSync(join(FOLDER, 'trees.manifest.json'), 'utf8'))
+    assert.ok(record && typeof record === 'object' && 'sha256' in record && 'groups' in record)
+    assert.equal(createHash('sha256').update(source).digest('hex'), record.sha256)
+    assert.deepEqual(trees.groups, record.groups)
+    assert.ok([file, architecture, source].reduce((sum, bytes) => sum + gzipSync(bytes).length, 0) <= 300_000)
+    assert.ok(full.buffer.vertexCount <= 60_000)
+    assert.ok(full.buffer.vertices.every(Number.isFinite))
+    assert.ok(full.buffer.indices.every(i => i < full.buffer.vertexCount))
+    for (const role of [TAG.maple, TAG.canopy, CANDIDATE_TAG.mapleWood]) {
+      const count = trees.tags.filter(v => v === role).length
+      assert.ok(count > 0)
+      assert.equal(full.buffer.vertices.filter((v, i) => i % STRIDE === 9 && v === role).length, count)
+    }
+    assert.deepEqual(full.anchors, previous.anchors)
+    assert.deepEqual(full.lettering, previous.lettering)
+    assert.deepEqual(full.decals, previous.decals)
+  })
+
+  void it('keeps every fan on the same seasonal threshold in the color and shadow passes', () => {
+    for (let i = 0; i < trees.indices.length; i += 3) {
+      const [a = -1, b = -1, c = -1] = trees.indices.subarray(i, i + 3)
+      assert.equal(trees.variations[a], trees.variations[b])
+      assert.equal(trees.variations[a], trees.variations[c])
+    }
+    const phases = trees.variations.filter((_, i) => trees.tags[i] === TAG.maple)
+    const shown = (date: string) => {
+      const { leaf } = seasonOn(date)
+      return phases.filter(t => t <= leaf).length
+    }
+    assert.equal(shown('2026-01-15'), 0)
+    assert.ok(shown('2026-04-13') > 0)
+    assert.ok(shown('2026-04-13') < shown('2026-05-01'))
+    assert.equal(shown('2026-07-15'), phases.length)
+    assert.ok(shown('2026-11-21') < shown('2026-10-15'))
+    assert.ok(shown('2026-11-21') > 0)
+  })
+
+  void it('clears the eave and sidewalk and contains the maple inside its particle bounds', () => {
+    const bounds = full.leafBounds
+    assert.ok(bounds)
+    for (let i = 0; i < trees.vertexCount; i++) {
+      const [x = NaN, y = NaN, z = NaN] = trees.positions.subarray(i * 3, i * 3 + 3)
+      assert.ok(z < YARD_LAYOUT.sidewalkZ - 0.8)
+      assert.ok(z <= 0 || x < -7.25 || y > 3.2 || z > 4.3)
+      if (trees.tags[i] === TAG.maple) {
+        for (const k of [0, 1, 2] as const) {
+          const v = trees.positions[i * 3 + k] ?? NaN
+          assert.ok(v >= bounds.min[k] && v <= bounds.max[k])
+        }
+      }
+    }
+  })
+
+  void it('preserves the carport, eave, hedge and sign strands around the new maple lights', () => {
+    const before = previous.lights
+    const after = full.lights
+    assert.ok(before && after)
+    const anchors = Object.values(trees.anchors)
+    assert.ok(anchors.length > 0)
+    const first = 83 * PARTICLE_STRIDE
+    assert.deepEqual(after.slice(0, first), before.slice(0, first))
+    assert.deepEqual(after.slice(first + anchors.length * PARTICLE_STRIDE), before.slice(209 * PARTICLE_STRIDE))
+    anchors.forEach((point, i) => {
+      const start = first + i * PARTICLE_STRIDE
+      assert.deepEqual(after.slice(start, start + 3), Float32Array.from(point))
+    })
+  })
+})
+
+void describe('Phase 5 planting beds and walk', () => {
+  const read = (name: string) => Uint8Array.from(readFileSync(join(FOLDER, name + '.bin')))
+  const architecture = read('architecture')
+  const trees = read('trees')
+  const garden = read('garden')
+  const house = decodeEntrance(copyOf(architecture))
+  const grove = decodeEntrance(copyOf(trees))
+  const landscape = decodeEntrance(copyOf(garden))
+  const previous = withEntrance(live, asset, house, grove)
+  const full = withEntrance(live, asset, house, grove, landscape)
+
+  void it('restores the exact Phase 4 index stream and refuses damaged deltas', () => {
+    assert.equal(createHash('sha256').update(grove.indices).digest('hex'),
+      '94b0e97d9dde1a8a56d572b38b39780750cd0d8ef441d4040e830c06d3ffe79d')
+    const broken = copyOf(garden)
+    new DataView(broken).setUint16(garden.length - landscape.indices.byteLength, 65535, true)
+    assert.throws(() => decodeEntrance(broken), /past the last one/)
+  })
+
+  void it('stays within the combined artwork allowance and leaves the door and lights alone', () => {
+    const manifest: unknown = JSON.parse(readFileSync(join(FOLDER, 'garden.manifest.json'), 'utf8'))
+    assert.ok(manifest && typeof manifest === 'object' && 'sha256' in manifest && 'groups' in manifest)
+    assert.equal(createHash('sha256').update(garden).digest('hex'), manifest.sha256)
+    assert.deepEqual(landscape.groups, manifest.groups)
+    assert.ok([file, architecture, trees, garden].reduce((n, bytes) => n + gzipSync(bytes).length, 0) <= 300_000)
+    assert.ok(full.buffer.vertexCount <= 60_000)
+    assert.ok(full.buffer.vertices.every(Number.isFinite))
+    assert.ok(full.buffer.indices.every(i => i < full.buffer.vertexCount))
+    const { buffer, ...bindings } = full
+    assert.deepEqual({ ...bindings, buffer: previous.buffer }, previous)
+    assert.ok(buffer.vertexCount < previous.buffer.vertexCount + landscape.vertexCount)
+  })
+
+  void it('keeps the crossing, driveway and sidewalk clear and all eleven stone tops exposed', () => {
+    const { driveway, sidewalkZ, door } = YARD_LAYOUT
+    const stones = new Set<number>()
+    const tag = CANDIDATE_TAG
+    for (let i = 0; i < landscape.vertexCount; i++) {
+      const role = landscape.tags[i]
+      const [x = NaN, y = NaN, z = NaN] = landscape.positions.subarray(i * 3, i * 3 + 3)
+      assert.ok(z < sidewalkZ - 0.75)
+      if (role === tag.lawn) continue
+      assert.ok(Math.abs(x - driveway.x) >= driveway.width / 2 - 0.001)
+      if (role === tag.paver && y > 0.08) {
+        const step = Math.round(10 * (6.55 - x) / (6.55 - door.x))
+        stones.add(step)
+        assert.ok(Math.abs(z - (7.65 - 2.55 * (step / 10) ** 2)) < 0.62)
+      }
+      if (role === tag.mulch || role === tag.stalk) {
+        assert.ok(x < 5.9 || x > 7 || z < 7.05 || z > 8.2)
+      }
+    }
+    assert.equal(stones.size, 11)
+    for (const role of [tag.spring, tag.summer, tag.autumn, tag.litter, tag.hedge, tag.snowCap]) {
+      assert.ok(landscape.tags.includes(role))
+    }
+  })
+})
 
 void describe('the entrance export', () => {
   void it('is the file its manifest describes', () => {

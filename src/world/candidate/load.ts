@@ -4,8 +4,20 @@
  */
 import { CANDIDATE_MARK, decodeEntrance, type EntranceAsset } from './asset.ts'
 
-export async function loadEntrance(): Promise<EntranceAsset> {
-  const response = await fetch(new URL('./entrance.bin', import.meta.url))
-  if (!response.ok) throw new Error(`[${CANDIDATE_MARK}] entrance.bin: the server answered ${response.status}`)
-  return decodeEntrance(await response.arrayBuffer())
+export async function loadEntrance(file: 'entrance' | 'architecture' | 'trees' | 'garden' = 'entrance'): Promise<EntranceAsset> {
+  const urls = {
+    entrance: new URL('./entrance.bin', import.meta.url),
+    architecture: new URL('./architecture.bin', import.meta.url),
+    garden: new URL('./garden.bin', import.meta.url),
+    trees: new URL('./trees.bin', import.meta.url),
+  }
+  const response = await fetch(urls[file])
+  if (!response.ok) throw new Error(`[${CANDIDATE_MARK}] ${file}.bin: the server answered ${response.status}`)
+  const data = await response.arrayBuffer()
+  try {
+    return decodeEntrance(data)
+  } catch (error) {
+    if (error instanceof Error) error.message = error.message.replace('entrance.bin:', file + '.bin:')
+    throw error
+  }
 }

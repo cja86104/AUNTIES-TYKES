@@ -11,4 +11,17 @@ export const CANDIDATE_TAG = {
   metal: 19,
   /** Metal that swings with the front door: the lockset and hinges. */
   doorMetal: 20,
+  mapleWood: 21,
+  lawn: 22,
+  mulch: 23,
+  paver: 24,
+  hedge: 25,
+  pebble: 26,
+  blade: 27,
+  stalk: 28,
+  seedHead: 29,
+  spring: 30,
+  summer: 31,
+  autumn: 32,
+  litter: 33,
 } as const

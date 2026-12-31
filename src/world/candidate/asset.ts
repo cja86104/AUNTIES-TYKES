@@ -13,7 +13,7 @@ import { CANDIDATE_TAG } from './tags.ts'
 /** Also what scripts/budgetCheck.ts looks for: this text must never reach a production build. */
 export const CANDIDATE_MARK = 'tykes-world-candidate'
 
-export const ASSET_VERSION = 1
+export const ASSET_VERSION = 2
 
 export interface AssetGroup {
   name: string
@@ -86,7 +86,7 @@ export function decodeEntrance(data: ArrayBuffer): EntranceAsset {
   const view = new DataView(data)
   if (String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3)) !== 'ATYK') refuse('not an entrance export')
   const version = view.getUint32(4, true)
-  if (version !== ASSET_VERSION) refuse(`version ${version}, but this site reads version ${ASSET_VERSION}`)
+  if (version !== 1 && version !== ASSET_VERSION) refuse(`unsupported version ${version}`)
   const headerLength = view.getUint32(8, true)
   if (headerLength % 4 !== 0 || 12 + headerLength > data.byteLength) refuse('the header runs past the end of the file')
 
@@ -97,6 +97,7 @@ export function decodeEntrance(data: ArrayBuffer): EntranceAsset {
     refuse('the header is not readable')
   }
   if (!isRecord(header)) refuse('the header is not an object')
+  if ((version === 2) !== (header['deltaIndices'] === true)) refuse(`version ${version} has the wrong index encoding`)
   const vertexCount = count(header, 'vertices')
   const indexCount = count(header, 'indices')
   if (vertexCount > 65535 || indexCount % 3 !== 0) refuse('the counts are out of range')
@@ -139,7 +140,9 @@ export function decodeEntrance(data: ArrayBuffer): EntranceAsset {
   }
   const indices = new Uint16Array(indexCount)
   for (let i = 0; i < indexCount; i += 1) {
-    const index = view.getUint16(indicesAt + i * 2, true)
+    // V2 stores successive differences modulo 65536 so repeated topology compresses together.
+    const value = view.getUint16(indicesAt + i * 2, true)
+    const index = version === 1 ? value : (value + (indices[i - 1] ?? 0)) & 0xffff
     if (index >= vertexCount) refuse(`triangle ${Math.floor(i / 3)} points at vertex ${index}, past the last one`)
     indices[i] = index
   }
