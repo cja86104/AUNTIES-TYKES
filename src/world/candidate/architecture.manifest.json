@@ -83,7 +83,8 @@
       "swings": false
     }
   ],
-  "sha256": "1cc7030d15811fccf6ca9e30858eb9f0b191b9aebea815c60d0cdac27462815e",
-  "gzip": 23575,
-  "blender": "5.3.1"
+  "sha256": "90a78d5b19784061e294b9a13c1996862eab02a4b0c9cf7f270eca103b6479c1",
+  "gzip": 11937,
+  "blender": "5.3.1",
+  "deltaIndices": true
 }

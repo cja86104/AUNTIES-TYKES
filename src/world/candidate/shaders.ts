@@ -34,12 +34,34 @@ const VERTEX = exchange(SCENE_VERTEX, [
 
 // One breeze across neighboring fans. Keep the cached depth pass at rest.
 export const LIT_VERTEX = exchange(VERTEX, [
-  ['  vec3 n = aNormal;', `  if (abs(aTag - 12.0) < 0.05 || abs(aTag - ${CANDIDATE_TAG.mapleWood}.0) < 0.05) {
+  ['uniform float uTime;', 'uniform float uTime;\nuniform vec2 uMotion;\nuniform vec3 uEye;'],
+  [SCENE_VERTEX.slice(SCENE_VERTEX.indexOf('  if (abs(aTag - 1.0)'), SCENE_VERTEX.indexOf('  vec3 n = aNormal;')).trimEnd(), `  if (aTag == 1.0 || aTag == 12.0 || aTag == ${CANDIDATE_TAG.mapleWood}.0 ||
+      (aTag >= ${CANDIDATE_TAG.blade}.0 && aTag <= ${CANDIDATE_TAG.room}.0)) {
     float wave = sin(1.17 * uTime + p.x * 0.76 + p.z * 0.48);
-    float bend = S_LEAF * smoothstep(1.6, 4.8, p.y) * (0.048 * wave + 0.018 * sin(2.3 * uTime + p.z));
+    float breeze = uMotion.x * (1.0 - 0.9 * S_SNOW) * (0.72 * wave + 0.28 * sin(2.3 * uTime + p.z));
+    float bend = 0.0;
+    if (aTag <= ${CANDIDATE_TAG.mapleWood}.0) {
+      bend = 0.066 * S_LEAF * smoothstep(1.6, 4.8, p.y) * breeze;
+    } else if (aTag <= ${CANDIDATE_TAG.autumn}.0) {
+      bend = 0.036 * smoothstep(0.035, 0.52, p.y) * breeze;
+    } else if (aTag == ${CANDIDATE_TAG.room}.0) {
+      // Only the folded cloth beneath the tieback. Both the rail and tie stay fixed.
+      bool bay = abs(p.z - 3.993) < 0.044 && abs(abs(p.x - 3.2) - 1.39) < 0.115;
+      bool nook = abs(p.z - 3.425) < 0.044 && abs(abs(p.x + 4.0) - 1.23) < 0.155;
+      if (bay || nook) {
+        float nearby = 1.0 - smoothstep(4.0, 10.0, distance(uEye, bay ? vec3(3.2,1.7,4.0) : vec3(-4.0,1.65,3.4)));
+        float gust = max(0.0, uMotion.y) * nearby * S_LEAF * S_GLOW * smoothstep(0.0,0.2,S_SUN_I);
+        bend = (0.008 + (bay ? 0.055 * gust : 0.0)) * breeze * (1.0 - smoothstep(1.1,1.55,p.y));
+      }
+    } else if (aVar == 27.0 / 256.0 && distance(p.xz, vec2(3.237,6.446)) < 0.12) {
+      // One exported maple leaf lifts and settles back into the grass.
+      float nearby = 1.0 - smoothstep(4.0,8.0,distance(uEye, vec3(3.237,0.032,6.446)));
+      float lift = max(0.0,-uMotion.y) * nearby * S_TURN * (1.0 - S_SNOW) * smoothstep(0.0,0.1,S_SUN_I);
+      p.y += lift * (0.22 + 0.06 * wave);
+      bend = lift * (0.29 + 0.15 * breeze);
+    }
     p.xz += vec2(bend, 0.45 * bend);
-  }
-  vec3 n = aNormal;`],
+  }`],
 ])
 
 /**
@@ -69,7 +91,24 @@ void main() {}
 
 export const LIT_FRAGMENT = exchange(SCENE_FRAGMENT, [
   ['  vec3 base = vColor;', `  vec3 base = vColor;
+  // Cut only the front siding and backing panels behind the existing frames.
+  if (tag == 0 && vWorld.z >= 3.499 && vWorld.z < 3.562) {
+    if (vWorld.z < 3.546 && abs(vWorld.x + 0.6) < 0.46 && abs(vWorld.y - 1.25) < 0.99) discard;
+    if (abs(vWorld.x + 4.0) < 1.30 && abs(vWorld.y - 1.65) < 0.56) discard;
+  }
   vec2 ground = vWorld.xz;
+  if (tag == 0 && abs(vWorld.y - 0.0355) < 0.0001 && ground.x > 6.9 && ground.x < 10.1) {
+    vec3 grit = fract(floor(ground.xyx * 135.0) * 0.1031);
+    grit += dot(grit, grit.yzx + 33.33);
+    float dust = fract((grit.x + grit.y) * grit.z);
+    base *= 0.93 + 0.09 * dust;
+    vec2 uv = (ground - vec2(6.9,6.45)) / 3.2;
+    vec4 chalk = texture(uChalk, uv);
+    float wear = uWear.x * 0.105;
+    float pigment = (0.70 + 0.30 * dust) * (1.0 - wear) * smoothstep(wear - 0.42,wear + 0.04,dust);
+    float dry = (1.0 - uWear.y) * (1.0 - S_SNOW) * S_LEAF * (1.0 - S_TURN);
+    base = mix(base, chalk.rgb, chalk.a * pigment * dry);
+  }
   if (tag == 13 && ground.x >= -7.05 && ground.x <= 6.9 && ground.y >= 3.5) discard;
   if (tag >= ${CANDIDATE_TAG.lawn} && tag <= ${CANDIDATE_TAG.seedHead}) {
     vec3 grain = fract(floor(ground.xyx * 48.0) * 0.1031);
@@ -106,7 +145,9 @@ export const LIT_FRAGMENT = exchange(SCENE_FRAGMENT, [
   ['precision highp float;\n', 'precision highp float;\nprecision highp sampler2DShadow;\n'],
   [
     'float backpack(int i) {',
-    `uniform sampler2DShadow uShadow;
+    `uniform sampler2D uChalk;
+uniform vec2 uWear;
+uniform sampler2DShadow uShadow;
 uniform mat4 uShadowMatrix;
 uniform float uShadowStrength;
 uniform float uShadowTexel;
@@ -176,6 +217,21 @@ float backpack(int i) {`,
   [
     '  vec3 color = mix(base * light, base, emissive);\n',
     `  vec3 color = mix(base * light, base, emissive);
+  if (tag == ${CANDIDATE_TAG.room} || tag == 10) {
+    // Project back onto the pane so the reflection moves separately from the books.
+    float pane = vWorld.x < 0.0 ? 3.58 : 4.09;
+    vec2 glass = vWorld.xy + toEye.xy * (pane - vWorld.z) / max(toEye.z, 0.05);
+    float streak = 1.0 - smoothstep(0.01, 0.10, abs(glass.x - 0.36 * glass.y - (vWorld.x < 0.0 ? -5.3 : 3.3)));
+    float edge = pow(1.0 - clamp(toEye.z, 0.0, 1.0), 3.0);
+    vec3 sky = mix(S_HORIZON, S_TOP, smoothstep(1.0, 2.5, glass.y)) * S_AMB_I;
+    vec3 unlit = uWindowDark * 0.35 + base * (0.07 + 0.56 * S_SUN_I);
+    vec3 warm = base * vec3(1.12, 0.94, 0.71) + vec3(0.08, 0.04, 0.01);
+    color = mix(unlit, warm, S_GLOW) * (0.79 + 0.21 * abs(n.z));
+    color = mix(color, sky, 0.12 + edge * 0.42 + streak * 0.13);
+  } else if (tag == ${CANDIDATE_TAG.entry}) {
+    float pool = 1.0 - smoothstep(0.15, 1.8, distance(vWorld, vec3(-0.6, 1.8, 2.65)));
+    color = base * vec3(1.1, 0.91, 0.68) * (0.73 + 0.36 * pool) * (0.8 + 0.2 * abs(n.z));
+  }
   if (polish > 0.0) {
     // The sky in the glass and metal, strongest at a glancing angle: it covers the color, never tints it.
     float edge = pow(1.0 - max(dot(n, toEye), 0.0), 3.0) * (0.3 + 0.7 * S_SUN_I);

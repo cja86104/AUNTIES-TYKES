@@ -70,9 +70,21 @@ function anchor(asset: EntranceAsset, name: string): Vec3 {
 /** The anchors the site already uses that the new entrance places itself. */
 const SITE_ANCHORS = ['door', 'doorTopLeft', 'doorBottomRight', 'doorSign', 'mailbox', 'mailboxFlag'] as const
 
-export function withEntrance(yard: SceneSpec, asset: EntranceAsset, architecture?: EntranceAsset, trees?: EntranceAsset, garden?: EntranceAsset): SceneSpec {
+export function withEntrance(yard: SceneSpec, asset: EntranceAsset, architecture?: EntranceAsset, trees?: EntranceAsset, garden?: EntranceAsset, interior?: EntranceAsset): SceneSpec {
   if (yard.lettering === undefined) throw new Error('The yard has no lettering to hang on the door')
   const drop = entranceVertices(yard.buffer)
+  if (interior) {
+    // Replace the opaque bay core and glazing. Keep the original sash and trim.
+    const { vertices, vertexCount } = yard.buffer
+    for (let i = 0; i < vertexCount; i++) {
+      const offset = i * STRIDE
+      const tag = vertices[offset + 9]
+      const corner = (axis: number, center: number, half: number) =>
+        Math.abs(Math.abs((vertices[offset + axis] ?? NaN) - center) - half) < 0.001
+      if (tag === TAG.window || tag === TAG.photo ||
+          (corner(0, 3.2, 1.5) && corner(1, 1.7, 0.775) && corner(2, 3.775, 0.275))) drop[i] = true
+    }
+  }
   if (garden) {
     // The live hedge block ends where the tree block starts. Keep all other snow caps.
     const { vertices, vertexCount } = yard.buffer
@@ -91,6 +103,7 @@ export function withEntrance(yard: SceneSpec, asset: EntranceAsset, architecture
   const layers = architecture ? [asset, architecture] : [asset]
   if (trees) layers.push(trees)
   if (garden) layers.push(garden)
+  if (interior) layers.push(interior)
   const vertexCount = layers.reduce((n, layer) => n + layer.vertexCount, kept.vertexCount)
   if (vertexCount > 65535) throw new RangeError(`The scene has ${vertexCount} vertices; the limit is 65535`)
   const vertices = new Float32Array(vertexCount * STRIDE)

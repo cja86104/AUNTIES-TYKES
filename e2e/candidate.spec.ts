@@ -9,8 +9,8 @@ import './labHook.ts'
 
 const WALK = '/__world-lab?walk=1&candidate=1&date=2026-07-15&minutes=720'
 
-async function openWalk(page: Page) {
-  await page.goto(WALK)
+async function openWalk(page: Page, url = WALK) {
+  await page.goto(url)
   await page.waitForFunction(() => window.__world?.ready === true && window.__world.frames > 3, undefined, { timeout: 15_000 })
 }
 
@@ -21,7 +21,11 @@ async function toTheDoor(page: Page) {
     if (stage instanceof HTMLElement) window.scrollTo({ top: stage.offsetHeight - window.innerHeight, behavior: 'instant' })
   })
   const door = page.locator('[data-world] a[href="/login"]')
-  await expect.poll(async () => (await door.boundingBox())?.height ?? 0, { timeout: 10_000 }).toBeGreaterThan(300)
+  // Measure on animation frames without a browser round trip for every sample.
+  await page.waitForFunction(() => {
+    const link = document.querySelector('[data-world] a[href="/login"]')
+    return (link?.getBoundingClientRect().height ?? 0) > 300
+  }, undefined, { timeout: 10_000 })
   return door
 }
 
@@ -33,6 +37,26 @@ test('candidate: the walk draws with one context, no GL errors and no script err
   expect(await page.evaluate(() => window.__world?.contexts)).toBe(1)
   expect(await page.evaluate(() => window.__world?.glError())).toBe(0)
   expect(errors).toEqual([])
+})
+
+test('candidate: builder link stays on screen at the curb and after rotation', async ({ page }) => {
+  await openWalk(page)
+  const link = page.locator('[data-world] a[target="_blank"]')
+  await expect(link).toHaveAccessibleName(/Allen Code Co\./)
+  await expect(link).toHaveAttribute('href', /^https:\/\/allencodeco\.com\//)
+  await expect(link).toHaveAttribute('rel', 'noopener')
+  await expect(link).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(link).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 390, height: 740 })
+  await expect(link).toBeInViewport({ ratio: 1 })
+})
+
+test('candidate: reduced motion keeps the fallback without a canvas', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(WALK)
+  await expect(page.locator('main img[src="/hero-rainbow-wall.jpg"]')).toBeVisible()
+  await expect(page.locator('canvas')).toHaveCount(0)
 })
 
 test('candidate: one click on the door opens it and goes to the login', async ({ page }) => {
@@ -93,12 +117,27 @@ test('candidate: a damaged garden is reported before drawing', async ({ page }) 
   await expect(page.locator('canvas')).toHaveCount(0)
 })
 
+test('candidate: keyboard login after dark with a missing photo', async ({ page }) => {
+  await openWalk(page, WALK.replace('minutes=720', 'minutes=1290&texture=missing&open=closed'))
+  const door = await toTheDoor(page)
+  await door.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/login$/)
+})
+
+test('candidate: a damaged interior is reported before drawing', async ({ page }) => {
+  await page.route('**/interior.bin*', route => route.fulfill({ status: 200, body: 'truncated' }))
+  await page.goto(WALK)
+  await expect(page.getByTestId('candidate-failure')).toContainText('interior.bin')
+  await expect(page.locator('canvas')).toHaveCount(0)
+})
+
 test('candidate: without candidate=1 no Blender export is fetched', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (request) => asked.push(request.url()))
   await page.goto('/__world-lab?walk=1&date=2026-07-15&minutes=720')
   await page.waitForFunction(() => window.__world?.ready === true, undefined, { timeout: 15_000 })
-  expect(asked.filter((url) => /(?:entrance|architecture|trees|garden)\.bin/.test(url))).toEqual([])
+  expect(asked.filter((url) => /(?:entrance|architecture|trees|garden|interior)\.bin/.test(url))).toEqual([])
 })
 
 /** Mean brightness, 0 to 1, of a small patch round a point of the picture. */

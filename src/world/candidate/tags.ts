@@ -24,4 +24,6 @@ export const CANDIDATE_TAG = {
   summer: 31,
   autumn: 32,
   litter: 33,
+  room: 34,
+  entry: 35,
 } as const

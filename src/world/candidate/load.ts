@@ -4,10 +4,11 @@
  */
 import { CANDIDATE_MARK, decodeEntrance, type EntranceAsset } from './asset.ts'
 
-export async function loadEntrance(file: 'entrance' | 'architecture' | 'trees' | 'garden' = 'entrance'): Promise<EntranceAsset> {
+export async function loadEntrance(file: 'entrance' | 'architecture' | 'trees' | 'garden' | 'interior' = 'entrance'): Promise<EntranceAsset> {
   const urls = {
     entrance: new URL('./entrance.bin', import.meta.url),
     architecture: new URL('./architecture.bin', import.meta.url),
+    interior: new URL('./interior.bin', import.meta.url),
     garden: new URL('./garden.bin', import.meta.url),
     trees: new URL('./trees.bin', import.meta.url),
   }

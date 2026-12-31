@@ -1,0 +1,71 @@
+{
+  "vertices": 3124,
+  "indices": 4686,
+  "min": [
+    -5.422500133514404,
+    0.22349999845027924,
+    2.490000009536743
+  ],
+  "max": [
+    4.724999904632568,
+    2.4119999408721924,
+    4.099999904632568
+  ],
+  "palette": [
+    "window",
+    "porch",
+    "wordBlue",
+    "fence",
+    "canopyGold",
+    "bulbGreen",
+    "ribbon",
+    "shutter",
+    "trim",
+    "bulbRed",
+    "wordPink",
+    "door",
+    "brick",
+    "wall"
+  ],
+  "shadeOne": 200,
+  "tags": [
+    "room",
+    "entry",
+    "photo"
+  ],
+  "deltaIndices": true,
+  "anchors": {},
+  "groups": [
+    {
+      "name": "Bay recess",
+      "vertices": 732,
+      "triangles": 366,
+      "tag": "room",
+      "swings": false
+    },
+    {
+      "name": "Entry",
+      "vertices": 1108,
+      "triangles": 554,
+      "tag": "entry",
+      "swings": false
+    },
+    {
+      "name": "Rainbow",
+      "vertices": 4,
+      "triangles": 2,
+      "tag": "photo",
+      "swings": false
+    },
+    {
+      "name": "Reading nook",
+      "vertices": 1280,
+      "triangles": 640,
+      "tag": "room",
+      "swings": false
+    }
+  ],
+  "sha256": "006a55d72585a44f2616cf82a1ae67e70178cb7a64f495fd8cad1ed2a65caacd",
+  "gzip": 7715,
+  "blender": "5.3.1"
+}

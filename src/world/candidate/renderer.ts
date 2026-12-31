@@ -4,6 +4,9 @@
  * ../renderer.ts, which it follows line for line apart from the sun's shadow
  * map (shadow.ts) and the shaders that read it (shaders.ts).
  */
+import { easternNow } from '../clock.ts'
+import { drawChalk } from './chalk.ts'
+import { chalkDay, discovery } from './journey.ts'
 import { STRIDE } from '../geometry.ts'
 import { effectiveFov, transformPoint, viewProjectionFor, type Camera } from '../matrix.ts'
 import { PALETTE } from '../palette.ts'
@@ -84,7 +87,7 @@ function horizonOnScreen(camera: Camera, viewProj: Float32Array): number {
   return Math.max(0, Math.min(0.95, (clip[1] / clip[3] + 1) / 2))
 }
 
-export function createLitRenderer(canvas: HTMLCanvasElement, tier: Tier): WorldRenderer {
+export function createLitRenderer(canvas: HTMLCanvasElement, tier: Tier, labDate?: string): WorldRenderer {
   const context = canvas.getContext('webgl2', {
     antialias: tier !== 'low',
     alpha: false,
@@ -106,7 +109,7 @@ export function createLitRenderer(canvas: HTMLCanvasElement, tier: Tier): WorldR
     'uState', 'uViewProj', 'uTime', 'uEye', 'uFogRange', 'uCanopy', 'uBlossom', 'uMaple', 'uSnow', 'uWindowDark', 'uSignOff',
     'uPhoto', 'uHasPhoto', 'uPhotoRect', 'uPhotoUv', 'uSignText', 'uHasSignText', 'uSignRect', 'uSignInk', 'uDoorHinge', 'uPorchLight',
     'uLetters', 'uHasLetters', 'uLetterCenter', 'uLetterFrame', 'uLetterRow',
-    'uShadow', 'uShadowMatrix', 'uShadowStrength', 'uShadowTexel',
+    'uChalk', 'uWear', 'uMotion', 'uShadow', 'uShadowMatrix', 'uShadowStrength', 'uShadowTexel',
   ] as const)
   const shadeU = locations(gl, shade, ['uState', 'uViewProj', 'uDoorHinge'] as const)
   const particleU = locations(gl, particles, [
@@ -166,6 +169,30 @@ export function createLitRenderer(canvas: HTMLCanvasElement, tier: Tier): WorldR
   gl.uniform1i(sceneU.uSignText, 1)
   gl.uniform1i(sceneU.uLetters, 2)
   gl.uniform1i(sceneU.uShadow, 3)
+  gl.uniform1i(sceneU.uChalk, 4)
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const chalk = gl.createTexture()
+  if (!chalk) throw new Error('Unable to allocate the driveway chalk texture')
+  let nextCheck = 0
+  let paintedWeek: number | undefined
+  let wetness = 0
+  let age = 0
+  function updateChalk() {
+    const now = Date.now()
+    if (now < nextCheck) return
+    const date = labDate ?? easternNow(new Date(now)).date
+    const day = chalkDay(date)
+    nextCheck = labDate ? Infinity : now + 60000 - now % 60000
+    age = day.age
+    if (paintedWeek === day.week) return
+    gl.bindTexture(gl.TEXTURE_2D, chalk)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawChalk(day.week))
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    paintedWeek = day.week
+  }
 
   // The sun's shadow map: depth only, compared and smoothed by the hardware.
   const shadowSize = Math.min(SHADOW_SIZE[tier], Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)))
@@ -264,7 +291,8 @@ export function createLitRenderer(canvas: HTMLCanvasElement, tier: Tier): WorldR
       gl.useProgram(scene)
       gl.uniform4fv(sceneU.uState, state)
       gl.uniformMatrix4fv(sceneU.uViewProj, false, viewProj)
-      gl.uniform1f(sceneU.uTime, time)
+      gl.uniform1f(sceneU.uTime, motion.matches ? 0 : time)
+      gl.uniform2f(sceneU.uMotion, motion.matches ? 0 : 1, discovery(time, tier, motion.matches))
       gl.uniform3f(sceneU.uEye, camera.eye[0], camera.eye[1], camera.eye[2])
       gl.uniform2f(sceneU.uFogRange, fog[0], fog[1])
       gl.uniform3f(sceneU.uDoorHinge, doorHinge[0], doorHinge[1], doorHinge[2])
@@ -281,6 +309,10 @@ export function createLitRenderer(canvas: HTMLCanvasElement, tier: Tier): WorldR
         gl.uniform4fv(sceneU.uLetterFrame, new Float32Array(faces.flatMap(letterFrame)))
         gl.uniform2fv(sceneU.uLetterRow, new Float32Array(faces.flatMap((_, i) => [rows[i]?.v0 ?? 0, rows[i]?.vHeight ?? 0])))
       }
+      gl.activeTexture(gl.TEXTURE4)
+      updateChalk()
+      gl.bindTexture(gl.TEXTURE_2D, chalk)
+      gl.uniform2f(sceneU.uWear, age, wetness)
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, photo ?? blank)
       gl.activeTexture(gl.TEXTURE1)
@@ -341,6 +373,7 @@ export function createLitRenderer(canvas: HTMLCanvasElement, tier: Tier): WorldR
       shadowState = null
     },
     setState(next) {
+      wetness = Math.min(1, Math.max(0, next.flags['wetness'] ?? 0))
       state = packRenderState(next)
     },
     setFog(near, far) {
@@ -438,6 +471,7 @@ export function createLitRenderer(canvas: HTMLCanvasElement, tier: Tier): WorldR
       gl.deleteProgram(shade)
       gl.deleteFramebuffer(shadowTarget)
       gl.deleteTexture(shadowMap)
+      gl.deleteTexture(chalk)
       gl.deleteTexture(blank)
       if (photo !== null) gl.deleteTexture(photo)
       if (signText !== null) gl.deleteTexture(signText)

@@ -15,6 +15,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { journeyCamera } from '../candidate/journey.ts'
 import { loadEntrance } from '../candidate/load.ts'
 import { createLitRenderer } from '../candidate/renderer.ts'
 import { withEntrance } from '../candidate/entrance.ts'
@@ -42,11 +43,13 @@ try {
 }
 // The Blender entrance: fetched before the world starts, so the first frame already has it.
 const candidate = new URLSearchParams(window.location.search).get('candidate') === '1'
-let entrance: [EntranceAsset, EntranceAsset, EntranceAsset, EntranceAsset | undefined] | null = null
+let entrance: [EntranceAsset, EntranceAsset, EntranceAsset, EntranceAsset | undefined, EntranceAsset | undefined] | null = null
 const lit = candidate && new URLSearchParams(window.location.search).get('light') !== 'old'
-setDevRenderer(lit ? createLitRenderer : null)
+const labParams = new URLSearchParams(window.location.search)
+const chalkClock = clockFrom(labParams.get('date'), labParams.get('minutes'))
+setDevRenderer(lit ? (canvas, tier) => createLitRenderer(canvas, tier, chalkClock?.date) : null)
 const entranceLoaded: Promise<void> = candidate
-  ? Promise.all([loadEntrance(), loadEntrance('architecture'), loadEntrance('trees'), lit ? loadEntrance('garden') : undefined]).then((asset) => {
+  ? Promise.all([loadEntrance(), loadEntrance('architecture'), loadEntrance('trees'), lit ? loadEntrance('garden') : undefined, lit ? loadEntrance('interior') : undefined]).then((asset) => {
       entrance = asset
     })
   : Promise.resolve()
@@ -55,6 +58,10 @@ const calibration = new URLSearchParams(window.location.search).get('calibration
 registerScene('yard', ({ layout }) => {
   if (calibration) return calibrationScene()
   const yard = entrance === null ? buildYard(1) : withEntrance(buildYard(1), ...entrance)
+  if (lit && layout === 'full') {
+    const portrait = window.matchMedia('(orientation: portrait)')
+    return { ...yard, cameraAt: progress => journeyCamera(progress, portrait.matches) }
+  }
   return layout === 'strip' ? { ...yard, camera: restCamera('yard', 'strip') } : yard
 })
 // The office and cubby scenes arrive in T4 and T5; until then the lab shows the calibration scene for them.
