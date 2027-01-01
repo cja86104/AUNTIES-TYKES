@@ -12,6 +12,7 @@
     "lint:fix": "eslint . --fix",
     "test": "node --experimental-strip-types --test \"tests/**/*.test.ts\"",
     "test:e2e": "playwright test",
+    "yard:bake": "node --experimental-strip-types scripts/bake-yard.ts",
     "budget": "node --experimental-strip-types scripts/budget.ts",
     "photos:shrink": "node --env-file=.env.local --experimental-strip-types scripts/shrink-stored-photos.ts"
   },

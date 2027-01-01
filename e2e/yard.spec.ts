@@ -70,13 +70,22 @@ test('yard: roof pixel near-white on 2027-01-15, not on 2026-10-20', async ({ pa
   expect(nearWhite(await atAnchor(page, 'roof'))).toBe(false)
 })
 
-test('yard: window pixel warm at 10:00 open, dim at 21:00 closed', async ({ page }) => {
+/** The mean color of a box round an anchor: the windows have a room, toys and curtains behind the glass. */
+async function meanAt(page: Page, name: string, width: number, height: number): Promise<Rgba> {
+  const point = await page.evaluate((anchor) => window.__world?.anchor(anchor) ?? null, name)
+  expect(point, `anchor ${name}`).not.toBeNull()
+  const bytes = await page.evaluate(([x, y, w, h]) => window.__world?.pixels(x, y, w, h) ?? [], [point?.[0] ?? 0, point?.[1] ?? 0, width, height] as const)
+  const mean = [0, 1, 2].map((k) => bytes.reduce((sum, value, i) => (i % 4 === k ? sum + value : sum), 0) / Math.max(1, bytes.length / 4) / 255)
+  return [mean[0] ?? 0, mean[1] ?? 0, mean[2] ?? 0, 1]
+}
+
+test('yard: window warm at 10:00 open, dim at 21:00 closed', async ({ page }) => {
   await openYard(page, 'date=2026-11-21&minutes=600&open=open')
-  const lit = await atAnchor(page, 'window')
+  const lit = await meanAt(page, 'window', 40, 12)
   expect(lit[0]).toBeGreaterThan(lit[2])
   expect(luma(lit)).toBeGreaterThan(0.55)
   await openYard(page, 'date=2026-11-21&minutes=1260&open=closed')
-  expect(luma(await atAnchor(page, 'window'))).toBeLessThan(luma(lit) - 0.2)
+  expect(luma(await meanAt(page, 'window', 40, 12))).toBeLessThan(luma(lit) - 0.2)
 })
 
 /** Share of dark (board) and pink (lettering) pixels in a box around an anchor. */
@@ -158,7 +167,7 @@ test('yard: porch wall shows the photo', async ({ page }) => {
   expect(near(withPhoto, plain)).toBeGreaterThan(0.1)
 })
 
-test('yard: a missing texture leaves the palette wall color and no console error', async ({ page }) => {
+test('yard: a missing photo leaves a plain warm wall in the window and no console error', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
@@ -166,8 +175,12 @@ test('yard: a missing texture leaves the palette wall color and no console error
   page.on('pageerror', (error) => errors.push(error.message))
   await openYard(page, 'date=2026-10-20&minutes=720&texture=missing')
   await photoSettled(page, 'missing')
-  // Where the photo would be, the same wall color as the plain wall just below it.
-  expect(near(await atAnchor(page, 'porchWall'), await atAnchor(page, 'wallPlain'))).toBeLessThan(0.08)
+  // Where the photo would be, the lit room's own wall: one color, warmer than the siding outside.
+  const wall = await atAnchor(page, 'porchWall')
+  expect(near(wall, await meanAt(page, 'porchWall', 24, 10))).toBeLessThan(0.08)
+  expect(wall[0] - wall[2]).toBeGreaterThan(0.15)
+  const siding = await atAnchor(page, 'wallPlain')
+  expect(Math.abs(siding[0] - siding[2])).toBeLessThan(0.08)
   expect(errors).toEqual([])
 })
 

@@ -1,17 +1,17 @@
 /**
- * Reads the entrance corner exported from Blender (blueprint Phase 1;
- * format in the art folder's scripts/export_entrance.py). CANDIDATE ONLY: nothing
- * outside this folder and the lab may import it until the release is
- * approved (tests/worldCandidate.test.ts). Pure: bytes in, arrays out. It
+ * Reads one layer of the Yard exported from Blender (blueprint Phase 1;
+ * format in the art folder's scripts/export_entrance.py). Art source: only the
+ * bake reads it (scripts/yardBake.ts), never the site's own code
+ * (tests/worldYardFile.test.ts). Pure: bytes in, arrays out. It
  * checks everything before returning, so a bad file is an error with a
  * reason and never a half-drawn porch.
  */
 import { PALETTE } from '../palette.ts'
 import type { Rgb, Vec3 } from '../types.ts'
-import { CANDIDATE_TAG } from './tags.ts'
+import { TAG } from '../geometry.ts'
 
 /** Also what scripts/budgetCheck.ts looks for: this text must never reach a production build. */
-export const CANDIDATE_MARK = 'tykes-world-candidate'
+export const ART_MARK = 'tykes-world-art-source'
 
 export const ASSET_VERSION = 2
 
@@ -38,7 +38,7 @@ export interface EntranceAsset {
 }
 
 function refuse(reason: string): never {
-  throw new Error(`[${CANDIDATE_MARK}] entrance.bin: ${reason}`)
+  throw new Error(`[${ART_MARK}] entrance.bin: ${reason}`)
 }
 
 type Json = Readonly<Record<string, unknown>>
@@ -111,7 +111,7 @@ export function decodeEntrance(data: ArrayBuffer): EntranceAsset {
   if (data.byteLength !== indicesAt + indexCount * 2) refuse(`${data.byteLength} bytes, expected ${indicesAt + indexCount * 2}`)
 
   const colorOf: Rgb[] = names(header, 'palette').map((name) => lookup<Rgb>(PALETTE, name, 'palette color'))
-  const tagOf: number[] = names(header, 'tags').map((name) => lookup<number>(CANDIDATE_TAG, name, 'tag'))
+  const tagOf: number[] = names(header, 'tags').map((name) => lookup<number>(TAG, name, 'tag'))
 
   const positions = new Float32Array(vertexCount * 3)
   const normals = new Float32Array(vertexCount * 3)

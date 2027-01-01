@@ -7,33 +7,22 @@
  * meter=1, page, flags (comma list set to 1, e.g. mailboxFlag), card=1 (the
  * landing's hero-card size), calibration=1 (the T2 engine scene instead of
  * the real one; read once per page load), texture=missing (a photo that
- * cannot load, so the porch wall must fall back to its palette color), candidate=1
- * (the entrance modelled in Blender, blueprint Phase 1; read once per page load),
- * light=old (that entrance under the live site's lighting; read once per page load),
+ * cannot load, so the porch wall must fall back to its palette color),
  * walk=1 (the landing's real scroll walk and door, on a bare page),
- * weather=clear|cloudy|overcast|drizzle|rain|storm|snow|mixed|fog|none|live (over the
- * candidate only; live asks /api/weather, which only the local dev server answers,
- * see vite.config.ts), wind=0..1 (over that state's own). It exposes the host's debug view on `window.__world` for the
+ * weather=clear|cloudy|overcast|drizzle|rain|storm|snow|mixed|fog|none|live (none unless
+ * asked; live asks /api/weather, which the local dev server answers, see
+ * vite.config.ts), wind=0..1 (over that state's own). It exposes the host's debug view on `window.__world` for the
  * e2e tests and shows a frame-time readout with meter=1.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { journeyCamera } from '../candidate/journey.ts'
-import { loadEntrance } from '../candidate/load.ts'
-import { createLitRenderer } from '../candidate/renderer.ts'
-import { withEntrance } from '../candidate/entrance.ts'
-import type { EntranceAsset } from '../candidate/asset.ts'
 import { WORLD_STORAGE_KEY } from '../config.ts'
 import type { FrameStats } from '../frameMeter.ts'
-import { restCamera } from '../camera.ts'
-import { setDevRenderer } from '../devRenderer.ts'
 import { calibrationScene } from '../scenes/calibration.ts'
-import { buildYard } from '../scenes/yard.ts'
 import type { EasternNow, Layout, OpenState, SceneId, Tier } from '../types.ts'
-import { createWeather, type Weather } from '../weather.ts'
-import { startWeatherFeed } from '../candidate/weatherFeed.ts'
-import { LAB_WEATHER } from '../candidate/weatherLook.ts'
-import { configureWorld, getStatus, hostDebug, registerScene, setWorldInputs, subscribe } from '../WorldHost.ts'
+import type { Weather } from '../weather.ts'
+import { LAB_WEATHER } from '../weatherLook.ts'
+import { configureWorld, hostDebug, registerScene, setWorldInputs } from '../WorldHost.ts'
 import { LandingStage } from '../LandingWorld.tsx'
 import WorldWindow from '../WorldWindow.tsx'
 
@@ -47,30 +36,9 @@ try {
 } catch {
   // Storage blocked: ?world=1 in the address works too.
 }
-// The Blender entrance: fetched before the world starts, so the first frame already has it.
-const candidate = new URLSearchParams(window.location.search).get('candidate') === '1'
-let entrance: [EntranceAsset, EntranceAsset, EntranceAsset, EntranceAsset | undefined, EntranceAsset | undefined] | null = null
-const lit = candidate && new URLSearchParams(window.location.search).get('light') !== 'old'
-const labParams = new URLSearchParams(window.location.search)
-const weather = createWeather()
-const chalkClock = clockFrom(labParams.get('date'), labParams.get('minutes'))
-setDevRenderer(lit ? (canvas, tier) => createLitRenderer(canvas, tier, chalkClock?.date, weather) : null)
-const entranceLoaded: Promise<void> = candidate
-  ? Promise.all([loadEntrance(), loadEntrance('architecture'), loadEntrance('trees'), lit ? loadEntrance('garden') : undefined, lit ? loadEntrance('interior') : undefined]).then((asset) => {
-      entrance = asset
-    })
-  : Promise.resolve()
-
-const calibration = new URLSearchParams(window.location.search).get('calibration') === '1'
-registerScene('yard', ({ layout }) => {
-  if (calibration) return calibrationScene()
-  const yard = entrance === null ? buildYard(1) : withEntrance(buildYard(1), ...entrance)
-  if (lit && layout === 'full') {
-    const portrait = window.matchMedia('(orientation: portrait)')
-    return { ...yard, cameraAt: progress => journeyCamera(progress, portrait.matches) }
-  }
-  return layout === 'strip' ? { ...yard, camera: restCamera('yard', 'strip') } : yard
-})
+// The lab asks for the real weather only with weather=live.
+configureWorld({ weather: null })
+if (new URLSearchParams(window.location.search).get('calibration') === '1') registerScene('yard', calibrationScene)
 // The office and cubby scenes arrive in T4 and T5; until then the lab shows the calibration scene for them.
 registerScene('office', calibrationScene)
 registerScene('cubby', calibrationScene)
@@ -103,43 +71,7 @@ function weatherFrom(name: string | null, wind: string | null): Weather | null {
   return Number.isFinite(blow) ? { ...state, wind: Math.max(0, Math.min(1, blow)) } : state
 }
 
-/** Holds the lab until the Blender entrance is in, and says plainly why if it cannot be. */
-function CandidateGate({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(!candidate)
-  const [failure, setFailure] = useState<string | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    entranceLoaded.then(
-      () => {
-        if (!cancelled) setReady(true)
-      },
-      (error: unknown) => {
-        if (!cancelled) setFailure(error instanceof Error ? error.message : String(error))
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [])
-  if (failure !== null) {
-    return (
-      <p role="alert" data-testid="candidate-failure" className="bg-white p-6 font-mono text-sm text-ink">
-        The Blender entrance did not load, so nothing is drawn. {failure}
-      </p>
-    )
-  }
-  return ready ? <>{children}</> : null
-}
-
 export default function WorldLab() {
-  return (
-    <CandidateGate>
-      <Lab />
-    </CandidateGate>
-  )
-}
-
-function Lab() {
   const [params] = useSearchParams()
   const scene = pick(params.get('scene'), SCENES, 'yard')
   const layout = pick(params.get('layout'), LAYOUTS, 'window')
@@ -167,28 +99,7 @@ function Lab() {
   const weatherName = params.get('weather')
   const wind = params.get('wind')
   useEffect(() => {
-    weather.hold(weatherFrom(weatherName, wind))
-    if (weatherName !== 'live') return
-    // As the real page must: nothing is asked until the first frame is drawn.
-    let stop: (() => void) | null = null
-    const begin = () => {
-      if (stop !== null || getStatus() !== 'ready') return
-      stop = startWeatherFeed(weather, {
-        ask: (url, init) => fetch(url, init),
-        doc: document,
-        wall: () => Date.now(),
-        every: (fn, ms) => {
-          const id = setInterval(fn, ms)
-          return () => clearInterval(id)
-        },
-      })
-    }
-    const unsubscribe = subscribe(begin)
-    begin()
-    return () => {
-      unsubscribe()
-      stop?.()
-    }
+    configureWorld({ weather: weatherName === 'live' ? 'live' : weatherFrom(weatherName, wind) })
   }, [weatherName, wind])
 
   useEffect(() => {

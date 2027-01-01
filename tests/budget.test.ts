@@ -42,7 +42,7 @@ void describe('findForbidden', () => {
     assert.deepStrictEqual(findForbidden(new Map([['assets/b.js', 'clean']]), FORBIDDEN_IN_DIST), [])
   })
 
-  void it('forbids the lab route, the lab hook and the unreleased Yard upgrade', () => {
-    assert.deepStrictEqual([...FORBIDDEN_IN_DIST], ['__world-lab', 'WORLD_LAB_HOOK', 'tykes-world-candidate'])
+  void it('forbids the lab route, the lab hook and the art the Yard is baked from', () => {
+    assert.deepStrictEqual([...FORBIDDEN_IN_DIST], ['__world-lab', 'WORLD_LAB_HOOK', 'tykes-world-art-source'])
   })
 })

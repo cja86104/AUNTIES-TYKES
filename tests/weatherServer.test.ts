@@ -5,9 +5,13 @@
  * the live service.
  */
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { register } from 'node:module'
 import { describe, it } from 'node:test'
+import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { answerWeather, STATION, toReading, UPSTREAM_TIMEOUT_MS } from '../api/_lib/weather.ts'
+
+register('./support/jsToTs.mjs', import.meta.url)
+const { default: handler } = await import('../api/weather.ts')
 
 type Phenomenon = { weather: string; intensity?: string | null; modifier?: string | null; inVicinity?: boolean }
 const observation = (over: { sky?: string[] | null; now?: Phenomenon[]; wind?: number | null; gust?: number | null; unit?: string; qc?: string; timestamp?: string } = {}): unknown => ({
@@ -154,11 +158,27 @@ void describe('answerWeather', () => {
   })
 })
 
-void describe('before release', () => {
-  void it('has no public route, and nothing visitors load asks for the weather', () => {
-    assert.equal(existsSync('api/weather.ts'), false)
-    for (const file of ['src/world/WorldHost.ts', 'src/world/WorldWindow.tsx', 'src/world/LandingWorld.tsx', 'src/world/renderer.ts', 'src/world/shaders.ts']) {
-      assert.ok(!/weather/i.test(readFileSync(file, 'utf8')), file)
+void describe('GET /api/weather', () => {
+  function call(method: string, url: string): Promise<{ status: number; headers: Record<string, string>; body: unknown }> {
+    const out = { status: 0, headers: {} as Record<string, string>, body: undefined as unknown }
+    const res = {
+      setHeader: (name: string, value: string) => { out.headers[name.toLowerCase()] = value },
+      status: (code: number) => { out.status = code; return res },
+      json: (body: unknown) => { out.body = body },
     }
+    return handler({ method, url } as VercelRequest, res as unknown as VercelResponse).then(() => out)
+  }
+
+  void it('with no contact set, answers "no reading" without asking anyone', async () => {
+    delete process.env['WEATHER_CONTACT']
+    const answer = await call('GET', '/api/weather')
+    assert.deepStrictEqual([answer.status, answer.body], [200, { reading: null }])
+    assert.match(answer.headers['cache-control'] ?? '', /s-maxage=60\b/)
+  })
+
+  void it('turns away a query string, which would sidestep the shared answer, and anything but a GET', async () => {
+    const answer = await call('GET', '/api/weather?x=1')
+    assert.deepStrictEqual([answer.status, answer.headers['cache-control']], [400, 'no-store'])
+    assert.equal((await call('POST', '/api/weather')).status, 405)
   })
 })

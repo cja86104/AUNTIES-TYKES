@@ -327,7 +327,29 @@ Stop release for blank canvas, broken login, missing plain fallback, unreadable 
 
 ## 13 · Living handoff
 
-**Current phase** - Phase 7W, live weather, is built in the isolated lab and ready for visual review. **Next action** - Chris reviews the weather states, then checks one real reading on his PC (steps in Revision 12). Phase 8, review the year, follows on his word. Release-size decision needed before Phase 9.
+**Current phase** - Release candidate. The upgraded Yard has taken the first yard's place in the code. It goes live only when Chris pushes. **Next action** - Chris tries it on a real iPhone over his own network (Revision 13), sets WEATHER_CONTACT in Vercel, and decides. The full-year review (Phase 8) and the owner's sign-off (Phase 10) have not been done.
+
+**Revision 13 - 2026-12-31 - The swap**
+
+*Decisions from Chris.* The weather states look correct. The string lights stay. The upgrade is to replace the live yard, tonight if he judges it done.
+
+*What changed.* The shaders and renderer of the upgrade are now src/world/shaders.ts and renderer.ts. src/world/candidate/ and devRenderer.ts are gone: shadow, chalk, journey, weatherLook and weatherFeed moved to src/world/, and the Blender exports with the code that places them to src/world/art/. WorldHost.ts loads the yard, follows the weather once the first frame is drawn, and shows the plain landing if the yard cannot load. api/weather.ts is the public route. LIVE_WEATHER in config.ts is the off switch.
+
+*One file.* npm run yard:bake packs the drawn yard and all five exports into src/world/yard.bin: 251.4 kB to download, 51,394 vertices, every number exact. It is compressed by us, because hosts commonly send unknown file types uncompressed, and the five exports would then have been 812 kB. It is unpacked with DecompressionStream (Safari 16.4 and later). Older browsers get the plain landing. A test fails while yard.bin is out of date.
+
+*Size.* World script 36.2 to 23.4 kB, inside the original 23.4 kB limit. Visitors no longer download any building code. Builds also strip shader comments (vite.config.ts). The retired Open / Closed sign's lettering was removed.
+
+*Proof it is the approved yard.* Against the Phase 7W version: 0 of 1,600,000 color values different in each of eleven views, six calendar dates and five weather states. The built site against the development site: 0 pixels different.
+
+*Checks, Linux, Node 22, software rendering.* lint, typecheck and build exit 0 with only the two known zod warnings. Unit tests all pass. Browser tests 136 of 138: the two failures are the sign color check known since Phase 0. Two yard.spec.ts tests were rewritten because the windows are no longer flat panes. npm run budget exits 1 on the entry script and entry CSS, both over before this work.
+
+*Caution: speed.* With no graphics card, at phone size, the first frame came at 1.8 to 2.8 s against 1.1 to 1.4 s for the live yard, and the median frame gap was 217 ms against 67 ms. That is not a phone measurement. It does mean a real iPhone reading (?meter=1, target median 16.7 ms, p95 at most 25 ms) should come before release. If it is slow, the first saving is fewer shadow samples in sunReaching (shaders.ts).
+
+*Not done.* iPhone Safari. A real weather reading: with WEATHER_CONTACT unset the yard follows its calendar. The owner has not seen the winter change W2 (flakes only when it is really snowing).
+
+*To undo after release.* In Vercel, promote the previous deployment (Instant Rollback). Nothing in the database changed.
+
+*Safe to push?* **Pushing this releases it.**
 
 **Revision 12 - 2026-12-31 - Phase 7W, bring in the weather**
 

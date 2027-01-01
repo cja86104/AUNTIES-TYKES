@@ -1,13 +1,13 @@
 /**
- * The entrance modelled in Blender and its light (blueprint Phases 1 and 2), in the development
- * lab only: on the landing's real walk it draws without errors, its door opens
- * and leads to the login, and an export that cannot be read is reported
- * instead of drawn. Run with `npm run test:e2e -- e2e/candidate.spec.ts`.
+ * The landing's real walk to the front door, in the development lab: it draws
+ * without errors, the door opens and leads to the login, its light falls as it
+ * should, and a yard file that cannot be read leaves the plain landing.
+ * Run with `npm run test:e2e -- e2e/walk.spec.ts`.
  */
 import { expect, test, type Page } from '@playwright/test'
 import './labHook.ts'
 
-const WALK = '/__world-lab?walk=1&candidate=1&date=2026-07-15&minutes=720'
+const WALK = '/__world-lab?walk=1&date=2026-07-15&minutes=720'
 
 async function openWalk(page: Page, url = WALK) {
   await page.goto(url)
@@ -29,7 +29,7 @@ async function toTheDoor(page: Page) {
   return door
 }
 
-test('candidate: the walk draws with one context, no GL errors and no script errors', async ({ page }) => {
+test('walk: the walk draws with one context, no GL errors and no script errors', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await openWalk(page)
@@ -39,7 +39,7 @@ test('candidate: the walk draws with one context, no GL errors and no script err
   expect(errors).toEqual([])
 })
 
-test('candidate: builder link stays on screen at the curb and after rotation', async ({ page }) => {
+test('walk: builder link stays on screen at the curb and after rotation', async ({ page }) => {
   await openWalk(page)
   const link = page.locator('[data-world] a[target="_blank"]')
   await expect(link).toHaveAccessibleName(/Allen Code Co\./)
@@ -52,14 +52,14 @@ test('candidate: builder link stays on screen at the curb and after rotation', a
   await expect(link).toBeInViewport({ ratio: 1 })
 })
 
-test('candidate: reduced motion keeps the fallback without a canvas', async ({ page }) => {
+test('walk: reduced motion keeps the fallback without a canvas', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(WALK)
   await expect(page.locator('main img[src="/hero-rainbow-wall.jpg"]')).toBeVisible()
   await expect(page.locator('canvas')).toHaveCount(0)
 })
 
-test('candidate: one click on the door opens it and goes to the login', async ({ page }) => {
+test('walk: one click on the door opens it and goes to the login', async ({ page }) => {
   await openWalk(page)
   const door = await toTheDoor(page)
   await expect(door).toHaveAccessibleName('Parent login')
@@ -67,7 +67,7 @@ test('candidate: one click on the door opens it and goes to the login', async ({
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test('candidate: the door works from the keyboard', async ({ page }) => {
+test('walk: the door works from the keyboard', async ({ page }) => {
   await openWalk(page)
   const door = await toTheDoor(page)
   await door.focus()
@@ -75,7 +75,7 @@ test('candidate: the door works from the keyboard', async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test('candidate: it survives losing the graphics context', async ({ page }) => {
+test('walk: it survives losing the graphics context', async ({ page }) => {
   await openWalk(page)
   await page.evaluate(() => window.__world?.loseContext())
   await page.waitForFunction(() => window.__world?.status === 'loading')
@@ -85,59 +85,45 @@ test('candidate: it survives losing the graphics context', async ({ page }) => {
 })
 
 for (const [name, answer] of [
-  ['a missing export', { status: 404, body: '' }],
-  ['a damaged export', { status: 200, body: 'not an export at all' }],
+  ['missing', { status: 404, body: '' }],
+  ['damaged', { status: 200, body: 'not a yard at all' }],
 ] as const) {
-  test(`candidate: ${name} is reported, not drawn`, async ({ page }) => {
-    await page.route('**/entrance.bin*', (route) => route.fulfill(answer))
+  test(`walk: a ${name} yard file leaves the photo and no canvas`, async ({ page }) => {
+    await page.route('**/yard*.bin*', (route) => route.fulfill(answer))
     await page.goto(WALK)
-    await expect(page.getByTestId('candidate-failure')).toContainText('entrance.bin')
     await expect(page.locator('canvas')).toHaveCount(0)
+    await expect(page.locator('main img[src="/hero-rainbow-wall.jpg"]')).toBeVisible()
   })
 }
 
-test('candidate: damaged architecture is identified before drawing', async ({ page }) => {
-  await page.route('**/architecture.bin*', (route) => route.fulfill({ status: 200, body: 'truncated' }))
+test('walk: a browser that cannot unpack the yard gets the photo', async ({ page }) => {
+  await page.addInitScript(() => Reflect.deleteProperty(window, 'DecompressionStream'))
   await page.goto(WALK)
-  await expect(page.getByTestId('candidate-failure')).toContainText('architecture.bin')
   await expect(page.locator('canvas')).toHaveCount(0)
+  await expect(page.locator('main img[src="/hero-rainbow-wall.jpg"]')).toBeVisible()
 })
 
-test('candidate: a missing tree layer is reported before drawing', async ({ page }) => {
-  await page.route('**/trees.bin*', (route) => route.fulfill({ status: 404, body: '' }))
+test('walk: while the yard is on its way the photo shows, and then the yard', async ({ page }) => {
+  let send: () => void = () => undefined
+  const held = new Promise<void>((resolve) => { send = resolve })
+  await page.route('**/yard*.bin*', async (route) => {
+    await held
+    await route.continue()
+  })
   await page.goto(WALK)
-  await expect(page.getByTestId('candidate-failure')).toContainText('trees.bin')
-  await expect(page.locator('canvas')).toHaveCount(0)
+  await expect(page.locator('main img[src="/hero-rainbow-wall.jpg"]')).toBeVisible()
+  await page.waitForTimeout(1000)
+  expect(await page.evaluate(() => window.__world?.frames)).toBe(0)
+  send()
+  await page.waitForFunction(() => window.__world?.ready === true, undefined, { timeout: 15_000 })
 })
 
-test('candidate: a damaged garden is reported before drawing', async ({ page }) => {
-  await page.route('**/garden.bin*', route => route.fulfill({ status: 200, body: 'truncated' }))
-  await page.goto(WALK)
-  await expect(page.getByTestId('candidate-failure')).toContainText('garden.bin')
-  await expect(page.locator('canvas')).toHaveCount(0)
-})
-
-test('candidate: keyboard login after dark with a missing photo', async ({ page }) => {
+test('walk: keyboard login after dark with a missing photo', async ({ page }) => {
   await openWalk(page, WALK.replace('minutes=720', 'minutes=1290&texture=missing&open=closed'))
   const door = await toTheDoor(page)
   await door.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/login$/)
-})
-
-test('candidate: a damaged interior is reported before drawing', async ({ page }) => {
-  await page.route('**/interior.bin*', route => route.fulfill({ status: 200, body: 'truncated' }))
-  await page.goto(WALK)
-  await expect(page.getByTestId('candidate-failure')).toContainText('interior.bin')
-  await expect(page.locator('canvas')).toHaveCount(0)
-})
-
-test('candidate: without candidate=1 no Blender export is fetched', async ({ page }) => {
-  const asked: string[] = []
-  page.on('request', (request) => asked.push(request.url()))
-  await page.goto('/__world-lab?walk=1&date=2026-07-15&minutes=720')
-  await page.waitForFunction(() => window.__world?.ready === true, undefined, { timeout: 15_000 })
-  expect(asked.filter((url) => /(?:entrance|architecture|trees|garden|interior)\.bin/.test(url))).toEqual([])
 })
 
 /** Mean brightness, 0 to 1, of a small patch round a point of the picture. */
@@ -156,7 +142,7 @@ async function anchorAt(page: Page, name: string): Promise<[number, number]> {
 
 /** The door sign's patch between its lettering and its lower edge, at the end of the walk. */
 async function signFoot(page: Page, date: string, minutes: number, extra = ''): Promise<number> {
-  await page.goto(`/__world-lab?walk=1&candidate=1&date=${date}&minutes=${minutes}${extra}`)
+  await page.goto(`/__world-lab?walk=1&date=${date}&minutes=${minutes}${extra}`)
   await page.waitForFunction(() => window.__world?.ready === true && window.__world.frames > 3, undefined, { timeout: 15_000 })
   await toTheDoor(page)
   await page.waitForTimeout(400)
@@ -167,7 +153,7 @@ async function signFoot(page: Page, date: string, minutes: number, extra = ''): 
   return brightness(page, x, bottom + (top - bottom) * 0.555)
 }
 
-test('candidate light: the awning shades the sign at summer noon and lets the low winter sun under it', async ({ page }) => {
+test('walk light: the awning shades the sign at summer noon and lets the low winter sun under it', async ({ page }) => {
   // Two full-screen worlds, one after the other, are slow without a real graphics card.
   test.setTimeout(90_000)
   const summer = await signFoot(page, '2026-07-15', 794)
@@ -177,16 +163,6 @@ test('candidate light: the awning shades the sign at summer noon and lets the lo
   expect(summer).toBeGreaterThan(0.55)
 })
 
-test('candidate light: the welcome stays bright enough to read after dark', async ({ page }) => {
+test('walk light: the welcome stays bright enough to read after dark', async ({ page }) => {
   expect(await signFoot(page, '2026-07-15', 1290)).toBeGreaterThan(0.45)
-})
-
-test('candidate light: both lightings run on the same entrance without GL errors', async ({ page }) => {
-  // Two full-screen worlds, one after the other, are slow without a real graphics card.
-  test.setTimeout(90_000)
-  for (const extra of ['', '&light=old']) {
-    await signFoot(page, '2026-07-15', 794, extra)
-    expect(await page.evaluate(() => window.__world?.glError())).toBe(0)
-    expect(await page.evaluate(() => window.__world?.contexts)).toBe(1)
-  }
 })

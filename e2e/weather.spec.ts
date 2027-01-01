@@ -1,12 +1,11 @@
 /**
- * Live weather over the candidate Yard (blueprint §06A, phase 7W), in the
- * development lab only. The answers are given here; the real service is never
+ * Live weather over the Yard (blueprint §06A). The answers are given here; the real service is never
  * called. Run with `npm run test:e2e -- e2e/weather.spec.ts`.
  */
 import { expect, test, type Page } from '@playwright/test'
 import './labHook.ts'
 
-const LAB = '/__world-lab?walk=1&candidate=1&date=2026-07-15&minutes=794'
+const LAB = '/__world-lab?walk=1&date=2026-07-15&minutes=794'
 
 async function ready(page: Page, url: string) {
   await page.goto(url)
@@ -83,14 +82,32 @@ test('weather: the door still opens on one click in a storm that never answers',
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test('weather: the public landing never asks for it', async ({ page }) => {
+test('weather: the landing asks once, after its first frame, and sends nothing about the visitor', async ({ page }) => {
   test.setTimeout(60_000)
+  const asked: { url: string; status: string | null; cookie: string | undefined }[] = []
+  await page.route('**/api/weather', async (route) => {
+    asked.push({
+      url: new URL(route.request().url()).search,
+      status: await page.evaluate(() => document.querySelector('[data-world]')?.getAttribute('data-world-status') ?? null),
+      cookie: route.request().headers()['cookie'],
+    })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: storm() })
+  })
+  await page.goto('/')
+  await expect(page.locator('[data-world-status="ready"]')).toHaveCount(1, { timeout: 30_000 })
+  await expect.poll(() => asked.length, { timeout: 10_000 }).toBe(1)
+  expect(asked).toEqual([{ url: '', status: 'ready', cookie: undefined }])
+  await page.waitForTimeout(1500)
+  expect(asked.length).toBe(1)
+})
+
+test('weather: the plain landing never asks', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (request) => {
     if (request.url().includes('/api/')) asked.push(request.url())
   })
-  await page.goto('/')
-  await page.waitForSelector('canvas', { timeout: 30_000 })
-  await page.waitForTimeout(3000)
+  await page.goto('/?world=0')
+  await expect(page.locator('main img').first()).toBeVisible()
+  await page.waitForTimeout(1500)
   expect(asked).toEqual([])
 })

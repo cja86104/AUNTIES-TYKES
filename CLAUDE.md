@@ -19,7 +19,7 @@ demo login: every account is created by the owner in the admin console.
 - **react-router-dom 6** — `BrowserRouter` + `vercel.json` SPA rewrite
 - framer-motion · lucide-react · recharts · react-hook-form + zod · date-fns
 - **i18n** — en / es / vi, all three kept at exact key parity
-- Deploys to **Vercel**; six serverless functions in `api/` (parent logins + Ro)
+- Deploys to **Vercel**; seven serverless functions in `api/` (parent logins, Ro, the yard's weather)
 
 ## Commands
 
@@ -30,6 +30,7 @@ npm run lint       # eslint, type-aware rules + react-hooks
 npm test           # Node's built-in test runner over tests/**/*.test.ts
 npm run build      # typecheck THEN vite build — type errors block a deploy
 npm run preview    # serve the production build
+npm run yard:bake  # repack src/world/yard.bin after changing the yard or its art
 npm run budget     # after a build: gzip size of every chunk (Tykes World budgets)
 npm run test:e2e   # Playwright browser tests in e2e/ (needs `npx playwright install chromium` once)
 ```
@@ -38,21 +39,27 @@ Tykes World (the 3D yard / office / cubby) is being built on the side under
 `src/world/`, off on every side until the owner approves it. Plan:
 `docs/superpowers/plans/2026-11-21-tykes-world.md`; spec beside it under
 `docs/superpowers/specs/`. Numbers live in `docs/WORLD-NUMBERS.md`.
-The landing's Yard is now on for visitors (`WORLD_DEFAULTS.landing`); admin and
-parent stay off. Its visual upgrade follows
-`docs/TYKES-WORLD-BLENDER-BLUEPRINT.md`: read §13 there first, and keep the
-upgrade out of production until release is approved. Its code and exported mesh
-stay in `src/world/candidate/`, which only the lab may import. Compare on the
-real walk with `/__world-lab?walk=1&candidate=1` and `/__world-lab?walk=1`; add
-`&light=old` to see the new entrance under the live lighting. Until release,
-a change to `src/world/renderer.ts` must also be made in
-`src/world/candidate/renderer.ts`. The Blender source is private and never goes
-in this repo.
-Live weather (blueprint §06A, phase 7W) is part of that upgrade and not public:
-rules in `src/world/weather.ts`, looks in `candidate/weatherLook.ts`, server side
-in `api/_lib/weather.ts` (contact from the server-only `WEATHER_CONTACT`). Do not
-add `api/weather.ts` before release. In the lab add `&weather=rain` (or clear,
-cloudy, overcast, drizzle, storm, snow, mixed, fog, none, live).
+The landing's Yard is on for visitors (`WORLD_DEFAULTS.landing`); admin and
+parent stay off. Its visual upgrade (blueprint
+`docs/TYKES-WORLD-BLENDER-BLUEPRINT.md`, newest notes first in §13) replaced the
+first drawn yard on 2026-12-31.
+**Visitors download the finished yard as one file, `src/world/yard.bin`**, read by
+`yardFile.ts` and `loadYard.ts`. It is baked from the drawn yard
+(`scenes/yard.ts`) and the Blender exports in `src/world/art/`. After changing
+any of those run `npm run yard:bake` and commit the new `yard.bin`; a test fails
+while it is out of date. Site code must never import `art/` or `scenes/yard.ts`
+(also tested): that is what keeps the world chunk inside its 23.4 kB budget. The
+Blender source files are private and never go in this repo. If `yard.bin` cannot
+be loaded or unpacked (it needs `DecompressionStream`: Safari 16.4 and later),
+the visitor gets the plain landing.
+**Live weather** (blueprint §06A): the page asks `/api/weather` after the first
+frame and every 10 minutes; the server asks the National Weather Service about
+one fixed station and needs `WEATHER_CONTACT` (an email, server-only, set in
+Vercel). With no contact, no answer or an old one, the yard follows its calendar
+alone. Scenery only, never a safety message. Off switch: `LIVE_WEATHER` in
+`src/world/config.ts`. Rules in `weather.ts`, looks in `weatherLook.ts`. In the
+lab add `&weather=rain` (or clear, cloudy, overcast, drizzle, storm, snow, mixed,
+fog, live); the lab shows none unless asked.
 Preview on the landing with `/?world=1` (variant B, the walk-up, Chris's
 pick) or `/?world=1&variant=a` (the hero card); `WORLD_DEFAULTS` in `src/world/config.ts`
 keeps it off for everyone else. With the world off the landing's `main` must
@@ -167,7 +174,8 @@ schema/domain mismatch at build time rather than at runtime against live data.
 - Server functions in `api/`: `create-parent-login.ts`, plus Ro's
   `ai/chat.ts`, `ai/confirm.ts`, `ai/status.ts`, `ai/transcribe.ts` and
   `ai/speak.ts`. Each verifies the caller's token and checks
-  `role = 'admin'`. Creating a parent login needs the service-role key
+  `role = 'admin'`. `weather.ts` is the one public function: it reads nothing from
+  the request and returns only scenery values. Creating a parent login needs the service-role key
   (`api/_lib/parentLogin.ts`, shared by the console endpoint and Ro's
   `ai/confirm.ts`); Ro needs the OpenRouter key. Neither may be
   `VITE_`-prefixed, or Vite inlines it into the bundle.

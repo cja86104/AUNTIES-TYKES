@@ -2,9 +2,8 @@ import { z } from 'zod'
 import type { Reading, Weather } from '../../src/world/weather.js'
 
 /**
- * The Yard's live weather, server side (blueprint §06A). NOT PUBLIC YET: there
- * is no api/weather.ts until the owner releases the upgrade, so nothing calls
- * this in production.
+ * The Yard's live weather, server side (blueprint §06A), behind
+ * api/weather.ts.
  *
  * It asks the National Weather Service about one fixed public station and
  * answers with five amounts and a time. It takes nothing from the visitor and

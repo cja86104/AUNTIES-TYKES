@@ -1,5 +1,5 @@
-import { cssColor } from '../lettering.ts'
-import { mix, PALETTE } from '../palette.ts'
+import { cssColor } from './lettering.ts'
+import { mix, PALETTE } from './palette.ts'
 
 /** One mipmapped chalk sheet. Rotate the drawings between spots each Monday. */
 export function drawChalk(week: number) {

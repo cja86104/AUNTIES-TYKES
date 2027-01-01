@@ -8,7 +8,7 @@ interface LocalWeather {
 
 /**
  * `npm run dev` only: answers /api/weather on this machine, so the world lab's
- * `weather=live` can show the real sky before the public route exists. Needs
+ * `weather=live` can show the real sky without deploying. Needs
  * WEATHER_CONTACT=<email> in .env.local. `apply: 'serve'` keeps it out of builds.
  */
 const localWeather: Plugin = {
@@ -29,8 +29,25 @@ const localWeather: Plugin = {
   },
 }
 
+/**
+ * Builds only: takes the comments and spare spaces out of the world's shaders.
+ * They are text inside strings, which the minifier leaves as it finds it, and
+ * visitors would download them for nothing. `#` lines keep a line to themselves,
+ * and a + or - never ends up against another, so nothing changes meaning.
+ */
+const slimShaders: Plugin = {
+  name: 'slim-shaders',
+  apply: 'build',
+  enforce: 'pre',
+  transform(code: string, id: string) {
+    if (!id.replace(/\\/g, '/').endsWith('/src/world/shaders.ts')) return null
+    const slim = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/\n{2,}/g, '\n').replace(/^[^#\n].*$/gm, (line) => line.replace(/ *([=*/<>,;(){}?:&|]) */g, '$1').replace(/(?<![-+]) ([-+]) (?![-+])/g, '$1')).replace(/([;{},])\n(?![#\n])/g, '$1')
+    return { code: slim, map: null }
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), localWeather],
+  plugins: [react(), localWeather, slimShaders],
   build: {
     rollupOptions: {
       output: {

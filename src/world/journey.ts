@@ -1,6 +1,6 @@
-import { yardCamera } from '../camera.ts'
-import type { Camera } from '../matrix.ts'
-import type { Tier } from '../types.ts'
+import { yardCamera } from './camera.ts'
+import type { Camera } from './matrix.ts'
+import type { Tier } from './types.ts'
 
 /** Leave room for both signs on portrait screens, then return to the original turn. */
 export function journeyCamera(progress: number, portrait: boolean): Camera {

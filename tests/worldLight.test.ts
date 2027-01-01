@@ -1,16 +1,13 @@
 /**
  * The Yard upgrade's light (blueprint Phase 2): the shadow map sees the whole
  * front yard at every hour of the year, is redrawn only when something moved,
- * fades out at the horizon, and its shaders still fit the live ones they are
- * made from. The picture itself is checked in e2e/candidate.spec.ts.
+ * and fades out at the horizon. The picture itself is checked in
+ * e2e/walk.spec.ts.
  */
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, it } from 'node:test'
-import { LIT_FRAGMENT, LIT_VERTEX, SHADOW_VERTEX } from '../src/world/candidate/shaders.ts'
-import { CASTERS, RECEIVERS, shadowMatrix, shadowStale, shadowStrength, sunOf } from '../src/world/candidate/shadow.ts'
-import { CANDIDATE_TAG } from '../src/world/candidate/tags.ts'
+import { SCENE_FRAGMENT, SCENE_VERTEX, SHADOW_VERTEX } from '../src/world/shaders.ts'
+import { CASTERS, RECEIVERS, shadowMatrix, shadowStale, shadowStrength, sunOf } from '../src/world/shadow.ts'
 import { TAG } from '../src/world/geometry.ts'
 import { transformPoint } from '../src/world/matrix.ts'
 import { packRenderState } from '../src/world/renderState.ts'
@@ -97,27 +94,21 @@ void describe('when the shadow map is redrawn', () => {
 
 void describe('the shaders', () => {
   void it('swing the door metal with the door, in the picture and in its shadow', () => {
-    for (const source of [LIT_VERTEX, SHADOW_VERTEX]) assert.ok(source.includes(`abs(aTag - ${CANDIDATE_TAG.doorMetal}.0)`))
+    for (const source of [SCENE_VERTEX, SHADOW_VERTEX]) assert.ok(source.includes(`abs(aTag - ${TAG.doorMetal}.0)`))
   })
 
   void it('leave no shade painted on the door: only the real awning shades it', () => {
-    assert.ok(!LIT_FRAGMENT.includes('smoothstep(1.45, 2.25'))
+    assert.ok(!SCENE_FRAGMENT.includes('smoothstep(1.45, 2.25'))
   })
 
-  void it('add roles without moving a live one', () => {
-    for (const [name, value] of Object.entries(TAG)) assert.equal(CANDIDATE_TAG[name as keyof typeof TAG], value)
-    assert.equal(new Set(Object.values(CANDIDATE_TAG)).size, Object.keys(CANDIDATE_TAG).length)
+  void it('give every role a number of its own', () => {
+    assert.equal(new Set(Object.values(TAG)).size, Object.keys(TAG).length)
   })
 
-  void it('are the only place the live renderer can be swapped, and only in development', () => {
-    const host = readFileSync('src/world/WorldHost.ts', 'utf8')
-    const uses = host.split('\n').filter((line) => line.includes('devRenderer()'))
-    assert.equal(uses.length, 2)
-    for (const line of uses) assert.ok(line.includes('import.meta.env.DEV && devRenderer()'), line)
-    const setters = readdirSync('src', { recursive: true, encoding: 'utf8' })
-      .map((path) => path.replaceAll('\\', '/'))
-      .filter((path) => /\.tsx?$/.test(path) && readFileSync(join('src', path), 'utf8').includes('setDevRenderer('))
-      .sort()
-    assert.deepStrictEqual(setters, ['world/devRenderer.ts', 'world/lab/WorldLab.tsx'])
+  void it('hold no comment that the build would cut wrongly: a // or a /* only ever starts one', () => {
+    for (const source of [SCENE_VERTEX, SCENE_FRAGMENT, SHADOW_VERTEX]) {
+      for (const line of source.split('\n')) if (line.includes('//')) assert.ok(/(^|\s)\/\/ /.test(line), line)
+      assert.ok(!source.includes('/*'))
+    }
   })
 })

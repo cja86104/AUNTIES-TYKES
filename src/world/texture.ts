@@ -44,33 +44,6 @@ export async function loadTexture(gl: WebGL2RenderingContext, url: string): Prom
   }
 }
 
-/**
- * Two words in the owner's handwriting font, one per half (top, bottom), white
- * on clear: the sign's "Open" and "Closed". The font is the one the landing
- * already loads; if it is not ready the browser's cursive face is used.
- */
-export async function textTexture(gl: WebGL2RenderingContext, top: string, bottom: string): Promise<LoadedTexture | null> {
-  try {
-    const font = "700 84px Caveat, 'Comic Sans MS', cursive"
-    await document.fonts.load(font).catch(() => undefined)
-    const canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = 256
-    const context = canvas.getContext('2d')
-    if (context === null) return null
-    context.clearRect(0, 0, canvas.width, canvas.height)
-    context.fillStyle = 'white'
-    context.textAlign = 'center'
-    context.textBaseline = 'middle'
-    context.font = font
-    context.fillText(top, 256, 64, 480)
-    context.fillText(bottom, 256, 192, 480)
-    return upload(gl, canvas, canvas.width, canvas.height)
-  } catch {
-    return null
-  }
-}
-
 let letterFont: Promise<void> | null = null
 
 /** Adds Fraunces' stylesheet once, for the world only; resolves when it has loaded or failed. */

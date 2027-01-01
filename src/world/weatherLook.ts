@@ -1,13 +1,13 @@
 /**
- * What live weather does to the Yard (blueprint §06A). CANDIDATE ONLY. Pure.
+ * What live weather does to the Yard (blueprint §06A). Pure.
  *
  * The calendar's sky, season and particles come in and are adjusted; none of
  * them is recalculated here. With no weather everything comes back unchanged.
  */
-import { mix } from '../palette.ts'
-import { PARTICLE_BUDGET, type ParticleKind } from '../particles.ts'
-import type { Rgb, SkyState, Tier } from '../types.ts'
-import type { Shown, Weather } from '../weather.ts'
+import { mix } from './palette.ts'
+import { PARTICLE_BUDGET, type ParticleKind } from './particles.ts'
+import type { Rgb, SkyState, Tier } from './types.ts'
+import type { Shown, Weather } from './weather.ts'
 
 /** The lab's named states (`weather=`). `none` is the absence of a reading, not one of these. */
 export const LAB_WEATHER = {

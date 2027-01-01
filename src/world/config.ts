@@ -8,6 +8,13 @@ import type { Side } from './types.ts'
 /** sessionStorage key for the visitor's choice, kept for the visit. */
 export const WORLD_STORAGE_KEY = 'tykes:world'
 
+/**
+ * Live weather over the Yard (weather.ts). Set to false to turn it off: the
+ * yard goes back to following only the calendar and the clock, and the site
+ * stops asking /api/weather.
+ */
+export const LIVE_WEATHER = true
+
 export const WORLD_DEFAULTS: Readonly<Record<Side, boolean>> = Object.freeze({
   landing: true,
   admin: false,

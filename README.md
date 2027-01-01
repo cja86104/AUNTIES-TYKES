@@ -59,6 +59,7 @@ Set these in `.env.local` for local development and in the Vercel project settin
 | `AI_ASSISTANT_ENABLED`, `AI_REQUIRE_CONFIRMATION_FOR_SENDS`, `AI_MAX_SENDS_PER_HOUR`, `AI_MAX_RECIPIENTS_PER_ACTION` | Ro feature flag and safety limits |
 | `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME` | Transactional email |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Payments (not yet wired into the UI — see below) |
+| `WEATHER_CONTACT` | Server-side only (`api/weather.ts`): the contact email the National Weather Service asks for. Without it the landing's yard simply shows no live weather |
 | `VITE_SITE_URL` | Canonical site URL used in SEO metadata |
 
 ## Payments

@@ -1,11 +1,11 @@
 /**
- * Asks the site's own server for the weather (blueprint §06A). CANDIDATE ONLY.
+ * Asks the site's own server for the weather (blueprint §06A).
  *
  * Start it after the first frame is drawn, never before. It asks at once,
  * then every 10 minutes while the page is visible and on return to it. It
  * sends nothing about the visitor. Whatever goes wrong is simply no reading.
  */
-import { readingFrom, type WeatherModel } from '../weather.ts'
+import { readingFrom, type WeatherModel } from './weather.ts'
 
 export const ASK_EVERY_MS = 10 * 60_000
 /** Coming back to the tab sooner than this is no reason to ask again. */

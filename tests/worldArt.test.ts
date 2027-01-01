@@ -1,24 +1,23 @@
 /**
  * The entrance modelled in Blender (blueprint Phase 1): the export is whole
  * and matches its manifest, a damaged one is refused with a reason, it
- * replaces the built-in entrance and nothing else, the door swings clear, and
- * no visitor can reach any of it yet.
+ * replaces the built-in entrance and nothing else, and the door swings clear.
+ * The file visitors get is checked in worldYardFile.test.ts.
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { gzipSync } from 'node:zlib'
-import { decodeEntrance } from '../src/world/candidate/asset.ts'
-import { CORNER, entranceVertices, withEntrance } from '../src/world/candidate/entrance.ts'
-import { CANDIDATE_TAG } from '../src/world/candidate/tags.ts'
+import { decodeEntrance } from '../src/world/art/asset.ts'
+import { CORNER, entranceVertices, withEntrance } from '../src/world/art/entrance.ts'
 import { STRIDE, TAG } from '../src/world/geometry.ts'
 import { PARTICLE_STRIDE } from '../src/world/particles.ts'
 import { seasonOn } from '../src/world/season.ts'
 import { buildYard, YARD_LAYOUT } from '../src/world/scenes/yard.ts'
 
-const FOLDER = 'src/world/candidate'
+const FOLDER = 'src/world/art'
 const raw = readFileSync(join(FOLDER, 'entrance.bin'))
 const file = Uint8Array.from(raw)
 /** A fresh copy of `data` in a buffer of its own. */
@@ -96,7 +95,7 @@ void describe('Phase 4 seasonal trees', () => {
     assert.ok(full.buffer.vertexCount <= 60_000)
     assert.ok(full.buffer.vertices.every(Number.isFinite))
     assert.ok(full.buffer.indices.every(i => i < full.buffer.vertexCount))
-    for (const role of [TAG.maple, TAG.canopy, CANDIDATE_TAG.mapleWood]) {
+    for (const role of [TAG.maple, TAG.canopy, TAG.mapleWood]) {
       const count = trees.tags.filter(v => v === role).length
       assert.ok(count > 0)
       assert.equal(full.buffer.vertices.filter((v, i) => i % STRIDE === 9 && v === role).length, count)
@@ -193,7 +192,7 @@ void describe('Phase 5 planting beds and walk', () => {
   void it('keeps the crossing, driveway and sidewalk clear and all eleven stone tops exposed', () => {
     const { driveway, sidewalkZ, door } = YARD_LAYOUT
     const stones = new Set<number>()
-    const tag = CANDIDATE_TAG
+    const tag = TAG
     for (let i = 0; i < landscape.vertexCount; i++) {
       const role = landscape.tags[i]
       const [x = NaN, y = NaN, z = NaN] = landscape.positions.subarray(i * 3, i * 3 + 3)
@@ -291,7 +290,7 @@ void describe('the yard with the Blender entrance', () => {
     for (let i = 0; i < added; i += 1) present.add(at(i, 9))
     for (const tag of [TAG.door, TAG.doorSign, TAG.porchGlass, TAG.flag]) assert.ok(!present.has(tag), `tag ${tag}`)
     for (let i = added; i < yard.buffer.vertexCount; i += 1) present.add(at(i, 9))
-    for (const tag of [TAG.door, TAG.doorSign, TAG.porchGlass, TAG.flag, TAG.window, TAG.photo, CANDIDATE_TAG.metal, CANDIDATE_TAG.doorMetal]) assert.ok(present.has(tag), `tag ${tag}`)
+    for (const tag of [TAG.door, TAG.doorSign, TAG.porchGlass, TAG.flag, TAG.window, TAG.photo, TAG.metal, TAG.doorMetal]) assert.ok(present.has(tag), `tag ${tag}`)
   })
 
   void it('stays inside the approved size', () => {
@@ -400,33 +399,19 @@ void describe('Phase 6 window recesses and entry', () => {
     assert.ok(buffer.vertexCount < old.vertexCount + interior.vertexCount)
     assert.ok(interior.positions.every(Number.isFinite))
     assert.ok(interior.groups.every(group => !group.swings))
-    assert.ok(interior.tags.includes(CANDIDATE_TAG.entry))
-    assert.ok(interior.tags.includes(CANDIDATE_TAG.room))
+    assert.ok(interior.tags.includes(TAG.entry))
+    assert.ok(interior.tags.includes(TAG.room))
     let photo = 0
     for (let i = 0; i < buffer.vertexCount; i++) {
       const tag = buffer.vertices[i * STRIDE + 9]
       const z = buffer.vertices[i * STRIDE + 2] ?? NaN
       assert.notEqual(tag, TAG.window)
-      if (tag === CANDIDATE_TAG.entry) assert.ok(z < 3.57)
+      if (tag === TAG.entry) assert.ok(z < 3.57)
       if (tag === TAG.photo) {
         assert.ok(Math.abs(z - 3.846) < 0.001)
         photo++
       }
     }
     assert.equal(photo, 4)
-  })
-})
-
-void describe('the candidate stays in the lab', () => {
-  void it('is imported only by its own folder and the development lab', () => {
-    const offenders = readdirSync('src', { recursive: true, encoding: 'utf8' })
-      .map((path) => path.replaceAll('\\', '/'))
-      .filter((path) => /\.tsx?$/.test(path) && !path.startsWith('world/candidate/') && path !== 'world/lab/WorldLab.tsx')
-      .filter((path) => /from '[^']*candidate\//.test(readFileSync(join('src', path), 'utf8')) || /import\('[^']*candidate\//.test(readFileSync(join('src', path), 'utf8')))
-    assert.deepStrictEqual(offenders, [])
-  })
-
-  void it('has nothing in public/', () => {
-    assert.deepStrictEqual(readdirSync('public', { recursive: true, encoding: 'utf8' }).filter((path) => /entrance|\.bin$|\.blend/.test(path)), [])
   })
 })

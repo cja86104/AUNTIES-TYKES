@@ -1,11 +1,11 @@
 /**
  * What live weather does to the Yard's sky, fog and falling things (blueprint
- * §06A), and when the page asks for it. CANDIDATE ONLY. Run with `npm test`.
+ * §06A), and when the page asks for it. Run with `npm test`.
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { LAB_WEATHER, breezeFor, falling, fogFor, weatherSky } from '../src/world/candidate/weatherLook.ts'
-import { ASK_EVERY_MS, startWeatherFeed } from '../src/world/candidate/weatherFeed.ts'
+import { LAB_WEATHER, breezeFor, falling, fogFor, weatherSky } from '../src/world/weatherLook.ts'
+import { ASK_EVERY_MS, startWeatherFeed } from '../src/world/weatherFeed.ts'
 import { PARTICLE_BUDGET, particleCounts } from '../src/world/particles.ts'
 import { seasonOn } from '../src/world/season.ts'
 import { skyAt } from '../src/world/sky.ts'

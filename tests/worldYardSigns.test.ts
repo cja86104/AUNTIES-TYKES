@@ -114,7 +114,6 @@ void describe('the yard sign: "Auntie\'s Tykes"', () => {
   const board = yard.lettering?.board
   void it('has no open/closed sign any more', () => {
     assert.deepStrictEqual(tagged(TAG.sign), [])
-    assert.equal(yard.decals?.sign, undefined)
     assert.equal(yard.anchors.sign, undefined)
   })
 

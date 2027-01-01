@@ -1,7 +1,8 @@
 /**
  * Swaps the Yard's built-in entrance for the one modelled in Blender
- * (blueprint Phase 1). CANDIDATE ONLY; see asset.ts. Pure: it takes the live
- * scene as buildYard made it and returns a new one, so the live builder is
+ * (blueprint Phase 1), and the other Blender layers after it. Art source: run
+ * by the bake only (scripts/yardBake.ts). Pure: it takes the drawn scene as
+ * buildYard made it and returns a new one, so the builder is
  * never edited and everything outside the entrance stays exactly as it is.
  */
 import { STRIDE, TAG, type SceneBuffer } from '../geometry.ts'

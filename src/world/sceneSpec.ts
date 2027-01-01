@@ -43,8 +43,8 @@ export interface SceneSpec {
   leafBounds?: { min: Vec3; max: Vec3 }
   /** How far the eye drifts with the pointer. */
   parallax: number
-  /** Front-facing rectangles for the photo and the open sign's lettering (x0, y0, x1, y1). */
-  decals?: { photo: readonly [number, number, number, number]; sign?: readonly [number, number, number, number] }
+  /** The photo's front-facing rectangle (x0, y0, x1, y1). */
+  decals?: { photo: readonly [number, number, number, number] }
   /** The lettered faces (TAG.board, TAG.doorSign, TAG.builderSign), painted from one texture. */
   lettering?: Lettering
   /** String-light bulbs, in the particle stride (stringLights.ts); shown only in the lights season. */
@@ -57,4 +57,4 @@ export interface SceneSpec {
   assistants: ReadonlyArray<{ id: string; room: string; anchor: string }>
 }
 
-export type SceneBuilder = (options: { side: Side; layout: Layout }) => SceneSpec
+export type SceneBuilder = (options: { side: Side; layout: Layout }) => SceneSpec | Promise<SceneSpec>

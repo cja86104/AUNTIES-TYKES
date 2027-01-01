@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { yardCamera } from '../src/world/camera.ts'
 import { transformPoint, viewProjectionFor } from '../src/world/matrix.ts'
-import { chalkDay, discovery, journeyCamera } from '../src/world/candidate/journey.ts'
+import { chalkDay, discovery, journeyCamera } from '../src/world/journey.ts'
 import { YARD_LAYOUT } from '../src/world/scenes/yard.ts'
 import { easternNow } from '../src/world/clock.ts'
 

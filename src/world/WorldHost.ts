@@ -12,24 +12,26 @@
  * canvas and after that fails so every window shows its plain fallback.
  */
 import { restCamera, withParallax } from './camera.ts'
-import { buildYard } from './scenes/yard.ts'
 import { MAX_DPR } from './capabilities.ts'
 import { easternNow } from './clock.ts'
+import { LIVE_WEATHER } from './config.ts'
 import { createContextRecovery } from './contextRecovery.ts'
 import { detectWorld } from './detect.ts'
-import { devRenderer } from './devRenderer.ts'
 import { createFrameMeter, type FrameStats } from './frameMeter.ts'
 import { createGovernor } from './governor.ts'
 import { createLifecycle } from './hostLifecycle.ts'
 import { openStateAt, type HoursEvent } from './hours.ts'
+import { loadYard } from './loadYard.ts'
 import { transformPoint, viewProjectionFor, type Camera } from './matrix.ts'
 import { PARTICLE_KINDS, particleCounts, particleLayout } from './particles.ts'
 import { createWorldRenderer, type WorldRenderer } from './renderer.ts'
-import { letteringTexture, loadTexture, textTexture } from './texture.ts'
+import { letteringTexture, loadTexture } from './texture.ts'
 import { letteringFaces, type SceneBuilder, type SceneSpec } from './sceneSpec.ts'
 import { seasonOn } from './season.ts'
 import { skyAt } from './sky.ts'
 import type { EasternNow, Layout, OpenState, SceneId, Side, Tier } from './types.ts'
+import { createWeather, type Weather } from './weather.ts'
+import { startWeatherFeed } from './weatherFeed.ts'
 
 export type HostStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
@@ -47,14 +49,15 @@ export interface WindowOptions {
 /* ------------------------------ scene registry ---------------------------- */
 
 const builders = new Map<SceneId, SceneBuilder>([
-  ['yard', ({ layout }) => {
-    const yard = buildYard(1)
+  ['yard', async ({ layout }) => {
+    const yard = await loadYard()
     return layout === 'strip' ? { ...yard, camera: restCamera('yard', 'strip') } : yard
   }],
 ])
 
+/** Lab only, until another side has a scene of its own. */
 export function registerScene(id: SceneId, build: SceneBuilder): void {
-  builders.set(id, build)
+  if (import.meta.env.DEV) builders.set(id, build)
 }
 
 /* --------------------------------- inputs --------------------------------- */
@@ -65,7 +68,29 @@ let clockOverride: EasternNow | null = null
 let tierOverride: Tier | null = null
 let progress: number | null = null
 let photoUrl = '/hero-rainbow-wall.jpg'
-let signWords = { open: 'Open', closed: 'Closed' }
+/** What the sky over the yard is really doing: read live, or (the lab) held at one state or none. */
+const weather = createWeather()
+let liveWeather = LIVE_WEATHER
+let stopWeather: (() => void) | null = null
+
+/** Starts asking once the first frame is drawn, never before; stops when the last window goes. */
+function followWeather(): void {
+  const wanted = liveWeather && active !== null
+  if (!wanted) {
+    stopWeather?.()
+    stopWeather = null
+  } else if (stopWeather === null && status === 'ready') {
+    stopWeather = startWeatherFeed(weather, {
+      ask: (url, init) => fetch(url, init),
+      doc: document,
+      wall: () => Date.now(),
+      every: (fn, ms) => {
+        const id = setInterval(fn, ms)
+        return () => clearInterval(id)
+      },
+    })
+  }
+}
 let photoState: 'loading' | 'shown' | 'missing' = 'loading'
 
 /** The landing's variant B: where along the walk to the door the visitor has scrolled (0 to 1), or null. */
@@ -109,33 +134,35 @@ export function swingDoor(to: number, ms: number): Promise<void> {
 let openOverride: OpenState | null = null
 
 /**
- * What the app tells the world: calendar events (closures), object flags, and
- * the sign's words in the reader's language.
+ * What the app tells the world: calendar events (closures) and object flags.
  */
 export function setWorldInputs(next: {
   events?: readonly HoursEvent[]
   flags?: Readonly<Record<string, number>>
-  sign?: { open: string; closed: string }
 }): void {
   if (next.events !== undefined) events = next.events
   if (next.flags !== undefined) flags = next.flags
-  if (next.sign !== undefined && (next.sign.open !== signWords.open || next.sign.closed !== signWords.closed)) {
-    signWords = next.sign
-    if (runtime !== null) void loadPictures(runtime.renderer)
-  }
   updateState(performance.now(), true)
 }
 
-/** Lab only: a fixed moment, a fixed sign state, a fixed tier, another photo. */
+/** Lab only: a fixed moment, a fixed sign state, a fixed tier, another photo, and the weather: a state, none (null) or live. */
 export function configureWorld(next: {
   clock?: EasternNow | null
   open?: OpenState | null
   tier?: Tier | null
   photoUrl?: string
+  weather?: Weather | null | 'live'
 }): void {
+  // Production builds drop the rest.
+  if (!import.meta.env.DEV) return
+  if (next.weather !== undefined) {
+    liveWeather = next.weather === 'live'
+    weather.hold(next.weather === 'live' ? null : next.weather)
+    followWeather()
+  }
   if (next.photoUrl !== undefined && next.photoUrl !== photoUrl) {
     photoUrl = next.photoUrl
-    if (runtime !== null) void loadPictures(runtime.renderer)
+    if (runtime !== null) void loadPhoto(runtime.renderer)
   }
   if (next.clock !== undefined) clockOverride = next.clock
   if (next.open !== undefined) openOverride = next.open
@@ -161,6 +188,7 @@ function setStatus(next: HostStatus): void {
   if (next === status) return
   status = next
   for (const listener of listeners) listener()
+  followWeather()
 }
 
 /* --------------------------------- runtime -------------------------------- */
@@ -208,6 +236,8 @@ let loseExtension: WEBGL_lose_context | null = null
 
 const now = () => performance.now()
 
+const surroundings = { today: () => (clockOverride ?? easternNow(new Date())).date, weather, scale: () => governor.scale }
+
 function makeRuntime(): Runtime | null {
   const tier = tierOverride ?? detectWorld().tier
   const canvas = document.createElement('canvas')
@@ -216,8 +246,7 @@ function makeRuntime(): Runtime | null {
   canvas.addEventListener('webglcontextlost', onContextLost)
   canvas.addEventListener('webglcontextrestored', onContextRestored)
   try {
-    // In development the lab may put the Yard upgrade's renderer in the live one's place.
-    const renderer = (import.meta.env.DEV && devRenderer()?.(canvas, tier)) || createWorldRenderer(canvas, tier)
+    const renderer = createWorldRenderer(canvas, tier, surroundings)
     loseExtension = renderer.gl.getExtension('WEBGL_lose_context')
     contexts += 1
     return { canvas, renderer, tier }
@@ -254,28 +283,17 @@ function fail(): void {
 /* -------------------------------- pictures -------------------------------- */
 
 /**
- * The porch photo and the sign's lettering, for one renderer (one context).
- * A picture that arrives after its context was replaced is dropped.
+ * The porch photo, for one renderer (one context).
+ * One that arrives after its context was replaced is dropped.
  */
-async function loadPictures(renderer: WorldRenderer): Promise<void> {
+async function loadPhoto(renderer: WorldRenderer): Promise<void> {
   const gl = renderer.gl
   const current = () => runtime?.renderer === renderer && !gl.isContextLost()
   photoState = 'loading'
-  // Each picture is applied as soon as it is ready: the lettering waits for
-  // the web font, and that must never hold back the photo.
-  await Promise.all([
-    loadTexture(gl, photoUrl).then((photo) => {
-      if (!current()) return
-      renderer.setPhoto(photo?.texture ?? null, photo === null ? 1 : photo.width / photo.height)
-      photoState = photo === null ? 'missing' : 'shown'
-    }),
-    // Only a scene with an open sign needs its words.
-    spec?.decals?.sign === undefined
-      ? Promise.resolve()
-      : textTexture(gl, signWords.open, signWords.closed).then((words) => {
-          if (current()) renderer.setSignText(words?.texture ?? null)
-        }),
-  ])
+  const photo = await loadTexture(gl, photoUrl)
+  if (!current()) return
+  renderer.setPhoto(photo?.texture ?? null, photo === null ? 1 : photo.width / photo.height)
+  photoState = photo === null ? 'missing' : 'shown'
 }
 
 /**
@@ -302,21 +320,49 @@ function activate(slot: Slot): void {
       fail()
       return
     }
-    spec = build({ side: slot.options.side, layout: slot.options.layout })
-    specKey = key
-    runtime.renderer.setScene(spec.buffer, spec.porchLight)
-    runtime.renderer.setFog(spec.fog[0], spec.fog[1])
-    runtime.renderer.setDoorHinge(spec.door?.hinge ?? [0, 0, 0])
-    if (spec.decals !== undefined) {
-      runtime.renderer.setDecals(spec.decals)
-      void loadPictures(runtime.renderer)
+    const built = build({ side: slot.options.side, layout: slot.options.layout })
+    if (built instanceof Promise) {
+      const { renderer } = runtime
+      // Nothing is drawn meanwhile, so the window goes on showing what is behind the canvas.
+      stopLoop()
+      spec = null
+      built.then(
+        (ready) => {
+          if (active === slot && runtime?.renderer === renderer && specKey !== key) show(slot, key, ready)
+        },
+        () => {
+          if (active === slot && runtime?.renderer === renderer) fail()
+        },
+      )
+      return
     }
-    runtime.renderer.setLettering(spec.lettering ?? null)
-    runtime.renderer.setLetters(null)
-    if (spec.lettering !== undefined) void loadLettering(runtime.renderer, spec.lettering)
-    particleKey = ''
-    bulbKey = ''
+    show(slot, key, built)
+    return
   }
+  present(slot)
+}
+
+/** Gives the renderer a scene and starts drawing it in this window. */
+function show(slot: Slot, key: string, next: SceneSpec): void {
+  if (runtime === null) return
+  spec = next
+  specKey = key
+  runtime.renderer.setScene(spec.buffer, spec.porchLight)
+  runtime.renderer.setFog(spec.fog[0], spec.fog[1])
+  runtime.renderer.setDoorHinge(spec.door?.hinge ?? [0, 0, 0])
+  if (spec.decals !== undefined) {
+    runtime.renderer.setDecals(spec.decals)
+    void loadPhoto(runtime.renderer)
+  }
+  runtime.renderer.setLettering(spec.lettering ?? null)
+  runtime.renderer.setLetters(null)
+  if (spec.lettering !== undefined) void loadLettering(runtime.renderer, spec.lettering)
+  particleKey = ''
+  bulbKey = ''
+  present(slot)
+}
+
+function present(slot: Slot): void {
   observe(slot.element)
   sizeToSlot()
   updateState(now(), true)
@@ -458,7 +504,7 @@ function onContextLost(event: Event): void {
 function onContextRestored(): void {
   if (runtime === null || recovery.restored() !== 'resume') return
   try {
-    runtime.renderer = (import.meta.env.DEV && devRenderer()?.(runtime.canvas, runtime.tier)) || createWorldRenderer(runtime.canvas, runtime.tier)
+    runtime.renderer = createWorldRenderer(runtime.canvas, runtime.tier, surroundings)
   } catch {
     fail()
     return
@@ -547,6 +593,7 @@ export function acquire(element: HTMLElement, options: WindowOptions): () => voi
     const next = slots[slots.length - 1]
     if (next !== undefined) activate(next)
     else {
+      followWeather()
       stopLoop()
       resizeObserver?.disconnect()
       intersectionObserver?.disconnect()

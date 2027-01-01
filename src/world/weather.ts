@@ -1,7 +1,7 @@
 /**
  * Live weather over the Yard (blueprint §06A). Pure: which readings count, how
  * long they last, and how the yard eases from one to the next. What each
- * amount looks like is candidate/weatherLook.ts and the candidate shaders.
+ * amount looks like is weatherLook.ts and the shaders.
  *
  * It is scenery only. With no reading, or an old one, every amount is 0 and
  * the yard is exactly the calendar's. Imports nothing, so the server module
@@ -47,16 +47,16 @@ export const NO_WEATHER: Shown = Object.freeze({ cloud: 0, rain: 0, snow: 0, fog
 /** A reading out of an untrusted answer, or null. */
 export function readingFrom(value: unknown): Reading | null {
   if (typeof value !== 'object' || value === null) return null
-  const fields = new Map<string, unknown>(Object.entries(value))
-  const observedAt = fields.get('observedAt')
+  const fields: Readonly<Record<string, unknown>> = { ...value }
+  const { observedAt } = fields
   if (typeof observedAt !== 'string' || !Number.isFinite(Date.parse(observedAt))) return null
-  const amounts = { cloud: 0, rain: 0, snow: 0, fog: 0, wind: 0 }
+  const reading = { cloud: 0, rain: 0, snow: 0, fog: 0, wind: 0, observedAt }
   for (const name of AMOUNTS) {
-    const amount = fields.get(name)
+    const amount = fields[name]
     if (typeof amount !== 'number' || !(amount >= 0 && amount <= 1)) return null
-    amounts[name] = amount
+    reading[name] = amount
   }
-  return { ...amounts, observedAt }
+  return reading
 }
 
 export function isFresh(reading: Reading, wallMs: number): boolean {

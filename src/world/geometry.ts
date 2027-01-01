@@ -15,7 +15,15 @@ export interface MeshPart {
  * Per-vertex tags the shaders act on. A backpack's hook number rides in the
  * tenths: hook 2 is `TAG.backpack + 0.2`.
  */
-export const TAG = { solid: 0, canopy: 1, snowCap: 2, window: 3, sign: 4, shadow: 5, backpack: 6, papers: 7, flag: 8, lamp: 9, photo: 10, door: 11, maple: 12, lawnSnow: 13, roofSnow: 14, board: 15, doorSign: 16, builderSign: 17, porchGlass: 18 } as const
+export const TAG = { solid: 0, canopy: 1, snowCap: 2, window: 3, sign: 4, shadow: 5, backpack: 6, papers: 7, flag: 8, lamp: 9, photo: 10, door: 11, maple: 12, lawnSnow: 13, roofSnow: 14, board: 15, doorSign: 16, builderSign: 17, porchGlass: 18,
+  /** Metal that stays put: the lantern, the mailbox, the awning. */
+  metal: 19,
+  /** Metal that swings with the front door: the lockset and hinges. */
+  doorMetal: 20,
+  mapleWood: 21, lawn: 22, mulch: 23, paver: 24, hedge: 25, pebble: 26, blade: 27, stalk: 28, seedHead: 29,
+  spring: 30, summer: 31, autumn: 32, litter: 33,
+  /** Behind the windows, and behind the front door. */
+  room: 34, entry: 35 } as const
 
 /** Floats per vertex: position 3, normal 3, color 3, tag 1, variation 1. */
 export const STRIDE = 11

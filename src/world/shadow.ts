@@ -1,13 +1,13 @@
 /**
  * The sun's shadow map: where it looks from, and when it must be drawn again
- * (blueprint Phase 2). CANDIDATE ONLY. Pure.
+ * (blueprint Phase 2). Pure.
  *
  * One orthographic map covers the front yard and the front of the house. The
  * yard stands still and the sun moves a quarter of a degree a minute, so the
  * map is redrawn only when something that casts a shadow has really changed.
  */
-import { RENDER_STATE_LENGTH } from '../renderState.ts'
-import type { Tier, Vec3 } from '../types.ts'
+import { RENDER_STATE_LENGTH } from './renderState.ts'
+import type { Tier, Vec3 } from './types.ts'
 
 /** Shadows fall on what is inside this box: the front wall, the lawn, the drive, the walk. */
 export const RECEIVERS = { min: [-13.5, 0, -1.5] as Vec3, max: [12.5, 3.9, 12.6] as Vec3 } as const
