@@ -181,7 +181,9 @@ Keep the provider behind one server module so it can be replaced without touchin
 - Measure size early. The last local build put WorldHost at 22.6 kB of its 23.4 kB limit, leaving about 0.8 kB. Keep provider parsing on the server. If weather does not fit, report the measured size and ask before changing the cap.
 - Extend the development lab with a weather parameter (clear, cloudy, overcast, drizzle, rain, storm, snow, mixed, fog, none) and a wind value, so every state can be reviewed without waiting for the sky. Lab only, never in the public build.
 
-### Decisions needed from Chris
+### Decisions from Chris
+
+Both recommendations accepted 31 December 2026 (§13, Revision 12).
 
 | ID | Question | Recommendation |
 |---|---|---|
@@ -325,7 +327,31 @@ Stop release for blank canvas, broken login, missing plain fallback, unreadable 
 
 ## 13 · Living handoff
 
-**Current phase** - Phase 7 is ready for visual review in the isolated lab. **Next action** - Compare the portrait curb, driveway wear and doorway. Stop for Chris before 7W. Confirm W1 weather source and contact, and W2 snowfall behavior before weather integration.
+**Current phase** - Phase 7W, live weather, is built in the isolated lab and ready for visual review. **Next action** - Chris reviews the weather states, then checks one real reading on his PC (steps in Revision 12). Phase 8, review the year, follows on his word. Release-size decision needed before Phase 9.
+
+**Revision 12 - 2026-12-31 - Phase 7W, bring in the weather**
+
+*Decisions from Chris.* W1: National Weather Service, with his own email as the contact. W2: once a fresh reading exists, flakes fall only when it is really snowing. The owner still has to see W2 before release.
+
+*Base.* cfd01dd, committed by Chris. No commit, branch, dependency, migration, asset or deployment by this phase.
+
+*Files.* New: src/world/weather.ts, src/world/candidate/weatherLook.ts, src/world/candidate/weatherFeed.ts, api/_lib/weather.ts, tests/worldWeather.test.ts, tests/worldWeatherLook.test.ts, tests/weatherServer.test.ts, e2e/weather.spec.ts. Changed: src/world/candidate/{renderer,shaders}.ts, src/world/lab/WorldLab.tsx, vite.config.ts, CLAUDE.md, this document. No deletions.
+
+*Built differently from 06A, on purpose.* All of it lives in the candidate renderer, so WorldHost.ts, renderState.ts, shaders.ts, renderer.ts and particles.ts did not change. The renderer fills the three spare render-state values itself, eases on every frame it draws, and keeps its own copy of the governor for rain and snow. Rain and live snow use one buffer uploaded once. Easing changes only how many are drawn. They fall in a box that follows the visitor, so the same budget looks fuller.
+
+*Behavior.* Cloud dims only the direct sun in the shader, so the porch light stays off on a dark noon. Rain wets paving and the roof, washes the chalk out, and stays off the carport floor, the awning and lying snow. Leaves keep falling in rain. Petals, motes and fireflies stop. No lightning, flashes or sound. A failed, malformed, unrecognized or 90-minute-old reading returns to the calendar yard, with nothing said.
+
+*Server.* Station KCXY, Capital City Airport, New Cumberland. The contact comes from the server-only WEATHER_CONTACT variable, because this repository is public. There is no api/weather.ts, and a test fails if one appears. At release: add that route around answerWeather, set WEATHER_CONTACT in Vercel, start the feed from the landing after the first frame, add the off switch in section 12, and update the guard test.
+
+*To review.* /__world-lab?walk=1&candidate=1&weather=rain, with clear, cloudy, overcast, drizzle, rain, storm, snow, mixed, fog or none, optional wind=0 to 1, and date and minutes as before. For the real sky, put WEATHER_CONTACT=<email> in .env.local, restart npm run dev and use weather=live. Only the local dev server answers it.
+
+*Checks, Linux, Node 22.* lint, typecheck, test (573/573) and build exited 0, with only the two known zod warnings. **The production build is byte-identical to a build of cfd01dd.** With no weather, six dates and walk positions match cfd01dd exactly, 0 of 1,600,000 color values different in each. weather.spec.ts passed 14/14. candidate, landing, plain and yard specs: 94 of 100 passed. The same 6 fail on cfd01dd in this environment: the known sign color check, and two console checks that object to the stand-in database address used here. Software rendering, not device timing.
+
+*Budget.* npm run budget still exits 1 on the unchanged entry script (105.4 of 100.7 kB) and entry CSS (11.1 of 11.0 kB). WorldHost is 22.5 of 23.4 kB today. **First measurement of the release size:** a private build with the candidate in the live renderer's place gives a WorldHost of 32.2 kB at Phase 7 and 36.2 kB with weather. Both are over the 23.4 kB cap. Not raised. Decide before Phase 9.
+
+*Not done.* No real reading has been seen. The service's address could not be read from the build environment. The unit tests use observations written from its published schema, not recorded ones, so the 06A rule on recorded responses and the station check stay open. Physical iPhone Safari and GPU timing also stay open. Night lawn signs are still dark, as in earlier phases.
+
+*Safe to push?* Yes. Nothing visitors download changes.
 
 **Revision 11 - 2026-12-31 - Phase 7, compose the journey**
 

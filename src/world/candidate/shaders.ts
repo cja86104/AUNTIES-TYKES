@@ -6,7 +6,7 @@
  * passage fails at once (tests/worldCandidateLight.test.ts) instead of
  * quietly dropping the new light.
  */
-import { SCENE_FRAGMENT, SCENE_VERTEX } from '../shaders.ts'
+import { PARTICLE_FRAGMENT, PARTICLE_VERTEX, SCENE_FRAGMENT, SCENE_VERTEX, SKY_FRAGMENT } from '../shaders.ts'
 import { CANDIDATE_TAG } from './tags.ts'
 
 function exchange(source: string, changes: readonly (readonly [string, string])[]): string {
@@ -16,6 +16,19 @@ function exchange(source: string, changes: readonly (readonly [string, string])[
     return parts.join(to)
   }, source)
 }
+
+/**
+ * Live weather (blueprint §06A) in the render state's three spare places; the
+ * candidate renderer fills them. S_DIRECT is the sun that gets through the
+ * cloud. S_SUN_I stays the calendar's, because dusk, and with it the porch
+ * light, is read from it.
+ */
+const WEATHER: readonly [string, string] = ['#define S_DOOR uState[9].x\n', `#define S_DOOR uState[9].x
+#define S_CLOUD uState[9].y
+#define S_WET uState[9].z
+#define S_WIND uState[9].w
+#define S_DIRECT (S_SUN_I * (1.0 - 0.92 * S_CLOUD))
+`]
 
 const SWINGS = 'if (abs(aTag - 11.0) < 0.05 || abs(aTag - 16.0) < 0.05) {'
 
@@ -90,7 +103,10 @@ void main() {}
 `
 
 export const LIT_FRAGMENT = exchange(SCENE_FRAGMENT, [
+  WEATHER,
   ['  vec3 base = vColor;', `  vec3 base = vColor;
+  // How much of this spot is under lying snow, which rain does not darken.
+  float lying = tag == 2 || tag == 13 || tag == 14 ? 1.0 : 0.0;
   // Cut only the front siding and backing panels behind the existing frames.
   if (tag == 0 && vWorld.z >= 3.499 && vWorld.z < 3.562) {
     if (vWorld.z < 3.546 && abs(vWorld.x + 0.6) < 0.46 && abs(vWorld.y - 1.25) < 0.99) discard;
@@ -133,6 +149,7 @@ export const LIT_FRAGMENT = exchange(SCENE_FRAGMENT, [
       float depth = smoothstep(melt + patchiness - 0.05, melt + patchiness + 0.05, S_SNOW);
       if (tag == ${CANDIDATE_TAG.blade} && vWorld.y < 0.16 * depth) discard;
       if (tag <= ${CANDIDATE_TAG.pebble}) base = mix(base, uSnow, depth);
+      lying = depth;
     }
   }`],
   // Preserve facets on shared-vertex foliage without splitting every leaf into separate triangles.
@@ -190,19 +207,35 @@ float backpack(int i) {`,
     `  vec3 sunward = normalize(S_SUN_DIR);
   float facingSun = max(dot(n, sunward), 0.0);
   float sun = facingSun > 0.0 && S_SUN_I > 0.0 ? sunReaching(vWorld, n, facingSun) : 0.0;
+  // Rain wets what faces up, is not under snow, and is not under the roof, the carport or the awning.
+  float soaked = 0.0;
+  bool planted = tag == 1 || tag == 12 || (tag >= ${CANDIDATE_TAG.lawn} && tag != ${CANDIDATE_TAG.paver} && tag <= ${CANDIDATE_TAG.litter})
+    || vWorld.y < 0.002 || vWorld.z < -16.0;
+  if (S_WET > 0.0 && tag != 5) {
+    bool roofed = vWorld.y < 2.5 && vWorld.x > -7.2 && vWorld.x < 10.2;
+    soaked = S_WET * smoothstep(0.55, 0.95, n.y) * (1.0 - lying) * (roofed ? smoothstep(3.9, 4.7, vWorld.z) : 1.0);
+    base *= 1.0 - soaked * (planted ? 0.15 : 0.36);
+  }
   // Open sky fills the shade, a touch cooler and stronger the brighter the day.
-  vec3 light = S_AMBIENT * S_AMB_I * hemi * mix(vec3(1.0), vec3(1.11, 1.14, 1.19), S_SUN_I) + S_SUN_COLOR * S_SUN_I * facingSun * sun;
+  vec3 light = S_AMBIENT * S_AMB_I * hemi * mix(vec3(1.0), vec3(1.11, 1.14, 1.19), S_SUN_I) + S_SUN_COLOR * S_DIRECT * facingSun * sun;
+  // Under cloud the whole sky is the lamp: softer, not dark.
+  light = mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))) * vec3(1.02, 1.0, 0.985), 0.72 * S_CLOUD * S_SUN_I) * (1.0 + 0.42 * S_CLOUD * S_SUN_I);
   // The sunlit ground throws warm light back up under eaves and awnings.
-  light += S_SUN_COLOR * S_SUN_I * max(sunward.y, 0.0) * vec3(0.36, 0.32, 0.25) * (0.55 - 0.45 * n.y);
+  light += S_SUN_COLOR * S_DIRECT * max(sunward.y, 0.0) * vec3(0.36, 0.32, 0.25) * (0.55 - 0.45 * n.y);
   vec3 toEye = normalize(uEye - vWorld);
   if (tag == 12) {
     float rim = pow(max(dot(-sunward, toEye), 0.0), 3.0);
-    light += vec3(0.55, 0.18, 0.08) * rim * S_SUN_I;
+    light += vec3(0.55, 0.18, 0.08) * rim * S_DIRECT;
   }
   float polish = tag == ${CANDIDATE_TAG.doorMetal} ? 1.0 : tag == ${CANDIDATE_TAG.metal} ? 0.35 : tag == 3 ? 0.3 : 0.0;
+  if (soaked > 0.0 && !planted) {
+    // Shallow puddles: some of the paving shines, the rest is only dark.
+    float puddle = smoothstep(-0.25, 0.45, sin(vWorld.x * 1.9 + 1.3 * sin(vWorld.z * 1.4)) * sin(vWorld.z * 2.3 + 0.9 * sin(vWorld.x * 1.1)));
+    polish = max(polish, soaked * (0.28 + 0.62 * puddle));
+  }
   vec3 glint = vec3(0.0);
   if (polish > 0.0) {
-    glint += S_SUN_COLOR * S_SUN_I * sun * pow(max(dot(n, normalize(sunward + toEye)), 0.0), 28.0);
+    glint += S_SUN_COLOR * S_DIRECT * sun * pow(max(dot(n, normalize(sunward + toEye)), 0.0), 28.0);
   }
 `,
   ],
@@ -232,6 +265,8 @@ float backpack(int i) {`,
     float pool = 1.0 - smoothstep(0.15, 1.8, distance(vWorld, vec3(-0.6, 1.8, 2.65)));
     color = base * vec3(1.1, 0.91, 0.68) * (0.73 + 0.36 * pool) * (0.8 + 0.2 * abs(n.z));
   }
+  // The puffs of a fair day melt into a gray one.
+  if (tag == 0 && vWorld.y > 8.0 && vWorld.z < -18.0) color = mix(color, mix(S_HORIZON, S_TOP, 0.45), min(1.0, 1.5 * S_CLOUD));
   if (polish > 0.0) {
     // The sky in the glass and metal, strongest at a glancing angle: it covers the color, never tints it.
     float edge = pow(1.0 - max(dot(n, toEye), 0.0), 3.0) * (0.3 + 0.7 * S_SUN_I);
@@ -244,4 +279,116 @@ float backpack(int i) {`,
   if (peak > 0.82) color *= (0.82 + 0.18 * (1.0 - exp(-(peak - 0.82) / 0.2))) / peak;
 `,
   ],
+])
+
+/** The sky, with soft cloud drifting over it. */
+export const LIT_SKY = exchange(SKY_FRAGMENT, [
+  WEATHER,
+  ['uniform float uHorizon;\n', `uniform float uHorizon;
+/** Which way the walk faces, the tangents of half the view's width and height, and how far the cloud has drifted. */
+uniform vec4 uView;
+`],
+  ['float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n', `float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float soft(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`],
+  ['  outColor = vec4(color, 1.0);', `  if (S_CLOUD > 0.0) {
+    // A flat layer overhead, so it stays put as the walk turns and closes up toward the horizon.
+    float across = uView.x + atan((vUv.x * 2.0 - 1.0) * uView.y);
+    float rise = atan((vUv.y - uHorizon) * 2.0 * uView.z);
+    vec2 p = vec2(sin(across), cos(across)) * 1.5 / (max(rise, 0.0) + 0.2) + vec2(uView.w, 0.35 * uView.w);
+    float bank = 0.52 * soft(p) + 0.27 * soft(p * 2.1 + 4.7) + 0.14 * soft(p * 4.3 + 9.1) + 0.07 * soft(p * 8.9 + 2.3);
+    float open = mix(0.68, -0.1, pow(S_CLOUD, 1.6));
+    float cover = smoothstep(open, open + 0.24, bank);
+    vec3 puff = mix(mix(S_HORIZON, S_TOP, 0.35 * h), vec3(0.99), min(1.0, 1.5 * S_SUN_I * (1.0 - S_CLOUD * S_CLOUD)));
+    puff *= mix(1.0 - 0.05 * bank, 1.09 - 0.24 * bank, S_CLOUD * S_CLOUD);
+    color = mix(color, puff, cover * min(1.0, 2.2 * S_CLOUD) * smoothstep(-0.02, 0.09, rise));
+  }
+  outColor = vec4(color, 1.0);`],
+])
+
+/** The particle program's kinds for falling rain and live snow, after the seasonal kinds and the bulbs. */
+export const RAIN_KIND = 6
+export const FLAKE_KIND = 7
+
+/**
+ * Rain and live snow share the seasonal particles' buffer layout. Theirs is a
+ * box that follows the visitor: every drop keeps its own place in the yard and
+ * only the far edge of the box comes and goes, faded out.
+ */
+export const LIT_PARTICLE_VERTEX = exchange(PARTICLE_VERTEX, [
+  WEATHER,
+  ['uniform vec3 uColors[6];\n', `uniform vec3 uColors[6];
+uniform vec3 uEye;
+uniform vec2 uViewport;
+uniform vec4 uPorchLight;
+/** Which way a streak runs on screen, its length and its width, in pixels. */
+out vec4 vStreak;
+`],
+  ['  vBulb = 0.0;\n', `  vBulb = 0.0;
+  vStreak = vec4(0.0);
+  if (uKind >= ${RAIN_KIND}) {
+    bool rain = uKind == ${RAIN_KIND};
+    vec3 room = uMax - uMin;
+    float speed = rain ? 7.0 + 6.0 * aSpeed : 0.45 + 1.1 * aSpeed;
+    float lean = S_WIND * (rain ? 0.38 : 1.3);
+    p.y = uMax.y - mod((uMax.y - aPos.y) + speed * t, room.y);
+    // Wind changes how far a drop has leaned, never how fast its clock runs.
+    p.x += lean * (0.5 * room.y - p.y);
+    if (!rain) p.xz += vec2(sin(t * speed * 1.7 + turn), 0.7 * cos(t * speed * 1.3 + turn)) * 0.16;
+    p.xz = uMin.xz + mod(p.xz - uMin.xz, room.xz);
+    bool roofed = p.y < 3.8 && p.z < 4.25 && p.z > -4.3 && p.x > -7.3 && p.x < 10.3;
+    bool awning = p.y < 2.5 && p.z < 5.2 && p.x > -1.8 && p.x < 0.6;
+    float away = distance(p, uEye);
+    if (roofed || awning || away < 0.7) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 1.0;
+      return;
+    }
+    vec2 edge = abs(p.xz - 0.5 * (uMin.xz + uMax.xz)) / (0.5 * room.xz);
+    vAlpha = (1.0 - smoothstep(0.7, 1.0, max(edge.x, edge.y))) * smoothstep(0.7, 1.8, away);
+    // Falling things near the lantern catch its light after dark.
+    vec3 fromLamp = p - uPorchLight.xyz;
+    float lamp = uPorchLight.w * (1.0 - smoothstep(0.0, 0.5, S_SUN_I)) * (1.0 - smoothstep(0.1, 4.0, dot(fromLamp, fromLamp)));
+    vec4 head = uViewProj * vec4(p, 1.0);
+    if (!rain) {
+      gl_Position = head;
+      gl_PointSize = max(2.0, 1.3 * aSize * uPixelScale / max(head.w, 0.1));
+      vColor = uColors[0] * mix(0.66, 1.0, S_SUN_I) + vec3(0.3, 0.22, 0.1) * lamp;
+      vAlpha *= 0.92;
+      return;
+    }
+    vec4 tail = uViewProj * vec4(p + normalize(vec3(-lean, 1.0, 0.0)) * (0.3 + 0.7 * aSpeed), 1.0);
+    vec2 run = (tail.xy / max(tail.w, 0.1) - head.xy / max(head.w, 0.1)) * 0.5 * uViewport;
+    float len = clamp(length(run), 3.0, 110.0);
+    gl_Position = 0.5 * (head + tail);
+    gl_PointSize = len;
+    vStreak = vec4(run / max(length(run), 0.001), len, clamp(0.011 * uPixelScale / max(head.w, 0.1), 0.9, 3.0));
+    vColor = mix(S_HORIZON, vec3(1.0), 0.25 + 0.35 * S_SUN_I) + vec3(0.5, 0.38, 0.2) * lamp;
+    vAlpha *= 0.5 + 0.3 * lamp;
+    return;
+  }
+`],
+  ['    p.z += cos(t * aSpeed * 1.7 + turn) * sway * 0.6;\n', `    p.z += cos(t * aSpeed * 1.7 + turn) * sway * 0.6;
+    p.x += S_WIND * 0.55 * (0.5 * (uMax.y + uMin.y) - p.y);
+`],
+])
+
+export const LIT_PARTICLE_FRAGMENT = exchange(PARTICLE_FRAGMENT, [
+  ['in float vBulb;\n', 'in float vBulb;\nin vec4 vStreak;\n'],
+  ['  float d = length(gl_PointCoord - 0.5);\n', `  if (vStreak.z > 0.0) {
+    vec2 q = (gl_PointCoord - 0.5) * vec2(vStreak.z, -vStreak.z);
+    float side = abs(q.x * vStreak.y - q.y * vStreak.x);
+    float along = abs(dot(q, vStreak.xy)) / vStreak.z;
+    float ink = (1.0 - smoothstep(0.5 * vStreak.w, 0.5 * vStreak.w + 0.9, side)) * smoothstep(0.5, 0.25, along);
+    if (ink < 0.01) discard;
+    outColor = vec4(vColor, vAlpha * ink);
+    return;
+  }
+  float d = length(gl_PointCoord - 0.5);
+`],
 ])

@@ -10,7 +10,10 @@
  * cannot load, so the porch wall must fall back to its palette color), candidate=1
  * (the entrance modelled in Blender, blueprint Phase 1; read once per page load),
  * light=old (that entrance under the live site's lighting; read once per page load),
- * walk=1 (the landing's real scroll walk and door, on a bare page). It exposes the host's debug view on `window.__world` for the
+ * walk=1 (the landing's real scroll walk and door, on a bare page),
+ * weather=clear|cloudy|overcast|drizzle|rain|storm|snow|mixed|fog|none|live (over the
+ * candidate only; live asks /api/weather, which only the local dev server answers,
+ * see vite.config.ts), wind=0..1 (over that state's own). It exposes the host's debug view on `window.__world` for the
  * e2e tests and shows a frame-time readout with meter=1.
  */
 import { useEffect, useState, type ReactNode } from 'react'
@@ -27,7 +30,10 @@ import { setDevRenderer } from '../devRenderer.ts'
 import { calibrationScene } from '../scenes/calibration.ts'
 import { buildYard } from '../scenes/yard.ts'
 import type { EasternNow, Layout, OpenState, SceneId, Tier } from '../types.ts'
-import { configureWorld, hostDebug, registerScene, setWorldInputs } from '../WorldHost.ts'
+import { createWeather, type Weather } from '../weather.ts'
+import { startWeatherFeed } from '../candidate/weatherFeed.ts'
+import { LAB_WEATHER } from '../candidate/weatherLook.ts'
+import { configureWorld, getStatus, hostDebug, registerScene, setWorldInputs, subscribe } from '../WorldHost.ts'
 import { LandingStage } from '../LandingWorld.tsx'
 import WorldWindow from '../WorldWindow.tsx'
 
@@ -46,8 +52,9 @@ const candidate = new URLSearchParams(window.location.search).get('candidate') =
 let entrance: [EntranceAsset, EntranceAsset, EntranceAsset, EntranceAsset | undefined, EntranceAsset | undefined] | null = null
 const lit = candidate && new URLSearchParams(window.location.search).get('light') !== 'old'
 const labParams = new URLSearchParams(window.location.search)
+const weather = createWeather()
 const chalkClock = clockFrom(labParams.get('date'), labParams.get('minutes'))
-setDevRenderer(lit ? (canvas, tier) => createLitRenderer(canvas, tier, chalkClock?.date) : null)
+setDevRenderer(lit ? (canvas, tier) => createLitRenderer(canvas, tier, chalkClock?.date, weather) : null)
 const entranceLoaded: Promise<void> = candidate
   ? Promise.all([loadEntrance(), loadEntrance('architecture'), loadEntrance('trees'), lit ? loadEntrance('garden') : undefined, lit ? loadEntrance('interior') : undefined]).then((asset) => {
       entrance = asset
@@ -87,6 +94,13 @@ function clockFrom(date: string | null, minutes: string | null): EasternNow | nu
     minutes: Number.isFinite(m) ? Math.max(0, Math.min(1439, Math.floor(m))) : 720,
     weekday: at.getUTCDay() as EasternNow['weekday'],
   }
+}
+
+function weatherFrom(name: string | null, wind: string | null): Weather | null {
+  const state = Object.entries(LAB_WEATHER).find(([key]) => key === name)?.[1]
+  if (state === undefined) return null
+  const blow = wind === null || wind.trim() === '' ? NaN : Number(wind)
+  return Number.isFinite(blow) ? { ...state, wind: Math.max(0, Math.min(1, blow)) } : state
 }
 
 /** Holds the lab until the Blender entrance is in, and says plainly why if it cannot be. */
@@ -149,6 +163,33 @@ function Lab() {
     for (const name of flagList.split(',')) if (name.trim() !== '') flags[name.trim()] = 1
     setWorldInputs({ flags })
   }, [flagList])
+
+  const weatherName = params.get('weather')
+  const wind = params.get('wind')
+  useEffect(() => {
+    weather.hold(weatherFrom(weatherName, wind))
+    if (weatherName !== 'live') return
+    // As the real page must: nothing is asked until the first frame is drawn.
+    let stop: (() => void) | null = null
+    const begin = () => {
+      if (stop !== null || getStatus() !== 'ready') return
+      stop = startWeatherFeed(weather, {
+        ask: (url, init) => fetch(url, init),
+        doc: document,
+        wall: () => Date.now(),
+        every: (fn, ms) => {
+          const id = setInterval(fn, ms)
+          return () => clearInterval(id)
+        },
+      })
+    }
+    const unsubscribe = subscribe(begin)
+    begin()
+    return () => {
+      unsubscribe()
+      stop?.()
+    }
+  }, [weatherName, wind])
 
   useEffect(() => {
     configureWorld({

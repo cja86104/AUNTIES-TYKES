@@ -48,6 +48,11 @@ real walk with `/__world-lab?walk=1&candidate=1` and `/__world-lab?walk=1`; add
 a change to `src/world/renderer.ts` must also be made in
 `src/world/candidate/renderer.ts`. The Blender source is private and never goes
 in this repo.
+Live weather (blueprint §06A, phase 7W) is part of that upgrade and not public:
+rules in `src/world/weather.ts`, looks in `candidate/weatherLook.ts`, server side
+in `api/_lib/weather.ts` (contact from the server-only `WEATHER_CONTACT`). Do not
+add `api/weather.ts` before release. In the lab add `&weather=rain` (or clear,
+cloudy, overcast, drizzle, storm, snow, mixed, fog, none, live).
 Preview on the landing with `/?world=1` (variant B, the walk-up, Chris's
 pick) or `/?world=1&variant=a` (the hero card); `WORLD_DEFAULTS` in `src/world/config.ts`
 keeps it off for everyone else. With the world off the landing's `main` must
