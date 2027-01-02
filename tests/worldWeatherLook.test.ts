@@ -4,12 +4,13 @@
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { LAB_WEATHER, breezeFor, falling, fogFor, weatherSky } from '../src/world/weatherLook.ts'
+import { LAB_WEATHER, breezeFor, falling, fogFor, weatherScene, weatherSky } from '../src/world/weatherLook.ts'
 import { ASK_EVERY_MS, startWeatherFeed } from '../src/world/weatherFeed.ts'
 import { PARTICLE_BUDGET, particleCounts } from '../src/world/particles.ts'
+import { packRenderState } from '../src/world/renderState.ts'
 import { seasonOn } from '../src/world/season.ts'
 import { skyAt } from '../src/world/sky.ts'
-import type { Tier } from '../src/world/types.ts'
+import type { RenderState, Tier } from '../src/world/types.ts'
 import { NO_WEATHER, createWeather, type Shown, type Weather } from '../src/world/weather.ts'
 
 const show = (weather: Partial<Weather>): Shown => {
@@ -63,6 +64,40 @@ void describe('weatherSky', () => {
   })
 })
 
+void describe('weather-driven snow cover', () => {
+  void it('uses the same live snow amount in the scene and shadow uniform, independent of date', () => {
+    for (const date of ['2027-01-02', '2027-07-15']) {
+      const { season, sky } = at(date, 720)
+      const calendar: RenderState = { season, sky, open: 'open', flags: {} }
+      for (const w of [NO_WEATHER, show({}), show({ rain: 0.8 }), show({ snow: 0.65 }), show({ snow: 0.28, rain: 0.28 })]) {
+        const state = weatherScene(calendar, w)
+        assert.deepStrictEqual(state.season, { ...season, snow: w.snow })
+        assert.equal(packRenderState(state)[25], Math.fround(w.snow))
+        assert.equal(state.sky.sunIntensity, sky.sunIntensity)
+      }
+      assert.equal(calendar.season.snow, 0)
+    }
+  })
+
+  void it('eases snow cover in and clears it after snowfall ends or the reading expires', () => {
+    const { season, sky } = at('2027-01-02', 720)
+    const calendar: RenderState = { season, sky, open: 'open', flags: {} }
+    const model = createWeather()
+    const t = Date.parse('2027-01-02T17:00:00Z')
+    const snow = { ...LAB_WEATHER.snow, observedAt: new Date(t).toISOString() }
+    const cover = (ms: number) => weatherScene(calendar, model.at(ms)).season.snow
+    model.report(snow, t)
+    assert.equal(cover(t), 0)
+    assert.ok(cover(t + 4000) > 0 && cover(t + 4000) < snow.snow)
+    assert.equal(cover(t + 8000), snow.snow)
+    model.report({ ...LAB_WEATHER.clear, observedAt: new Date(t + 8000).toISOString() }, t + 8000)
+    assert.equal(cover(t + 68000), 0)
+    model.report(snow, t + 68000)
+    assert.equal(cover(t + 128000), snow.snow)
+    assert.equal(cover(t + 91 * 60000), 0)
+  })
+})
+
 void describe('fogFor', () => {
   void it('softens the hills and tall trees first and keeps the house from the street, the door and signs at the step', () => {
     const [near, far] = fogFor([30, 85], show({ cloud: 1, fog: 1 }))
@@ -85,15 +120,16 @@ void describe('falling', () => {
     }
   })
 
-  void it('in winter, flakes fall only when it is really snowing, once the weather is known', () => {
+  void it('in winter, flakes fall only when the live weather shows snow, never from the calendar', () => {
     const counts = at('2026-01-15', 720).counts('high')
-    assert.ok(counts.snow > 0)
+    assert.equal(counts.snow, 0)
+    assert.equal(falling(counts, NO_WEATHER, 'high', 1).snow, 0)
     const clear = falling(counts, show({}), 'high', 1)
     assert.equal(clear.seasonal.snow + clear.snow, 0)
     assert.ok(falling(counts, show({ cloud: 1, snow: 0.65 }), 'high', 1).snow > 0)
   })
 
-  void it('it can snow outside the winter, with the ground left to the calendar', () => {
+  void it('it can snow outside the winter', () => {
     assert.ok(falling(at('2026-10-15', 720).counts('high'), show({ cloud: 1, snow: 0.3 }), 'high', 1).snow > 0)
   })
 

@@ -6,7 +6,7 @@
  */
 import { mix } from './palette.ts'
 import { PARTICLE_BUDGET, type ParticleKind } from './particles.ts'
-import type { Rgb, SkyState, Tier } from './types.ts'
+import type { RenderState, Rgb, SkyState, Tier } from './types.ts'
 import type { Shown, Weather } from './weather.ts'
 
 /** The lab's named states (`weather=`). `none` is the absence of a reading, not one of these. */
@@ -54,6 +54,11 @@ export function weatherSky(sky: SkyState, w: Shown): SkyState {
   }
 }
 
+/** Apply weather-driven snow coverage to the existing scene and shadow masks. */
+export function weatherScene(calendar: RenderState, w: Shown): RenderState {
+  return { ...calendar, season: { ...calendar.season, snow: w.snow }, sky: weatherSky(calendar.sky, w) }
+}
+
 /** Where fog starts and is full: the far hills go first, and nothing at the step is touched. */
 export function fogFor(base: readonly [number, number], w: Shown): [number, number] {
   // Falling rain and snow veil the distance a little too.
@@ -79,8 +84,8 @@ export function falling(
   const seasonal = {
     leaf: counts.leaf,
     petal: Math.floor(counts.petal * dry),
-    // Known weather decides whether it snows; the calendar only keeps what lies.
-    snow: Math.floor(counts.snow * (1 - w.known)),
+    // The live flakes below are the only falling snow.
+    snow: 0,
     mote: Math.floor(counts.mote * dry),
     firefly: Math.floor(counts.firefly * dry),
   }

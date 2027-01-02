@@ -1,5 +1,5 @@
 # Auntie’s Tykes | The living walk-up
-## Master design and implementation blueprint · 28 December 2026 · v1.1 (live weather added)
+## Master design and implementation blueprint · 28 December 2026 · v1.2 (weather-driven snow and early light takedown)
 
 **A little world that grows with them**
 
@@ -107,18 +107,18 @@ The December house spec includes a driveway flower bed. The inspected yard build
 
 ## 06 · The calendar is part of the design
 
-Keep one live Eastern clock. Read seasonOn, solarTimes and the current state pipeline. No separate Blender calendar, fixed daylight schedule or four complete season downloads. Snow lying on the ground, roof and branches is a designed seasonal state, not a report of current weather. Live weather is a separate layer on top of the calendar, defined in §06A. It never changes a date ramp. Preserve leap years, DST, date rollover and correct return from a suspended tab.
+Keep one live Eastern clock. Read seasonOn, solarTimes and the current state pipeline. No separate Blender calendar, fixed daylight schedule or four complete season downloads. Snow on the ground, roof and branches is now driven exclusively by the live snowfall reading, not a calendar ramp (owner decision, 2027-01-02). Live weather is a separate layer on top of the calendar, defined in §06A. It never changes a date ramp. Preserve leap years, DST, date rollover and correct return from a suspended tab.
 
 | Existing control | Exact behavior to preserve | Art direction |
 |---|---|---|
 | leaf | Rises Apr 10–May 10, falls Oct 25–Dec 1 | Buds and small scarlet clusters reveal branches. Full burgundy canopy in summer. Gradual thinning to bare wood. |
 | turn | Increases Sep 22–Oct 15, resets Mar 6–20 while bare | Layer scarlet patches across the maple and gold, orange and rose through background foliage. Avoid uniform recoloring. |
 | blossom | Apr 10–May 10, peak Apr 25 | Delicate blossom accents and petals. Keep the maple red. Let garden flowers have species-specific schedules. |
-| snow | Builds Dec 1–21, holds through Feb 15, melts by Mar 15 | Uneven drifts on lawns, branch tops, shrubs, signs, spruce and roof. Preserve different roof and ground melt patterns. Keep drive and walk shoveled. |
-| lights | Dec 1 through Jan 6 inclusive | Warm scallops across front eave, carport post, trunks, limbs, bushes and yard sign. Keep ridge, windows and door clear. Dusk strengthens glow. |
-| particles | Existing seasonal eligibility, light response and tier budgets. §06A decides what falls while a fresh weather reading is available | Autumn leaves, spring petals, snow, motes and summer fireflies. Keep silhouettes legible and movement sparse. |
+| snow | Zero from the calendar; visual coverage follows live snowfall intensity | Uneven drifts on lawns, branch tops, shrubs, signs, spruce and roof. Preserve different roof and ground melt patterns. Keep drive and walk shoveled. |
+| lights | Dec 1 through Jan 6 inclusive; one-time takedown Jan 2-6, 2027 | Warm scallops across front eave, carport post, trunks, limbs, bushes and yard sign. Keep ridge, windows and door clear. Dusk strengthens glow. |
+| particles | Existing seasonal eligibility, light response and tier budgets. Snow falls only from live weather | Autumn leaves, spring petals, snow, motes and summer fireflies. Keep silhouettes legible and movement sparse. |
 
-**Garden progression** — Spring shoots, daffodils, tulips and fresh greens give way to coneflowers and black-eyed Susans. Autumn brings mums, amber ornamental grasses, seed heads and fallen leaves. Winter leaves stems and evergreen structure beneath snow. Blend adjacent states with stable plant identities. Use local position and seed for variety. No random reshuffle on reload.
+**Garden progression** — Spring shoots, daffodils, tulips and fresh greens give way to coneflowers and black-eyed Susans. Autumn brings mums, amber ornamental grasses, seed heads and fallen leaves. Winter leaves stems and evergreen structure; snow appears only when the weather supplies it. Blend adjacent states with stable plant identities. Use local position and seed for variety. No random reshuffle on reload.
 
 **Daily progression** — Predawn retains cool readable silhouettes. Dawn picks out roof edges and leaf rims. Midday exposes contact depth without crushing shadows. Late sun lengthens the shade across the lawn. Blue hour balances warm glass and cool sky. At night the sconce leads to the plaque, snow picks up reflected warmth and the sky retains depth. Preserve daylight-dependent atmosphere even on a closed day. Clouds may soften this light (§06A) but never move sunrise or sunset.
 
@@ -136,14 +136,14 @@ Added 28 December 2026 at Chris’s request. The yard already follows the real d
 | Partly cloudy, overcast | Soft layered cloud, cooler light, fainter direct shadow, fewer or no stars | Time of day, sunrise and sunset |
 | Drizzle, rain | Fine falling streaks, darker wet pavement, steps and roof, a gentle sheen near the sconce at night | Both signs, the door and the rainbow stay readable |
 | Thunderstorm | The heaviest rain, the darkest cloud, stronger wind. **No lightning, no flashes, no sound.** Flashing is a seizure risk and this is a page for families | The welcome still feels warm |
-| Snow falling | Flakes by intensity, from a few to steady | Snow lying on the ground follows the §06 calendar |
+| Snow falling | Flakes and visual snow cover by intensity, from a few flakes to steady snow | Existing snow geometry and clear paths |
 | Sleet, freezing rain, mixed | Light rain and light snow together | No ice hazard effect |
 | Fog, mist | Hills and tall trees soften first. The house stays recognizable from the street | Door and signs are clear at the step |
 | Wind | Wider sway in the maple, flowers and curtains, and slanted rain, snow and leaves | Trunks, signs, door and links hold still |
 
-**Calendar and weather together.** The calendar owns leaves, color, blossom, lying snow, string lights and garden growth. Weather owns cloud, falling rain and snow, fog, wetness and wind. Rain suppresses petals, motes, fireflies and butterflies. Falling autumn leaves continue. Wet shading applies only where no snow lies. Snow falling onto an autumn lawn does not settle in this version, because a current reading does not reliably give snow depth.
+**Calendar and weather together.** The calendar owns leaves, color, blossom, string lights and garden growth. Weather owns cloud, falling rain and snow, visual snow cover, fog, wetness and wind. Rain suppresses petals, motes, fireflies and butterflies. Falling autumn leaves continue. Wet shading applies only where no snow lies. The snowfall amount drives the existing snow masks in every season, using the existing weather easing. It is a visual proxy, not measured snow depth: coverage fades as snowfall ends or the reading expires. No snow accumulation history is supplied by the current feed.
 
-**When weather is unknown.** With no reading, a failed request, an unrecognized condition or a reading older than 90 minutes, the yard looks exactly as it does today, seasonal snowfall included. Never guess, never show an error to a family, and never hold an old storm on screen.
+**When weather is unknown.** With no reading, a failed request, an unrecognized condition or a reading older than 90 minutes, the yard returns to the calendar without any snow, falling or lying. Never guess, never show an error to a family, and never hold an old storm on screen.
 
 **It is decoration.** No temperature, forecast, warning, closure or safety message. It does not affect hours, the calendar, attendance, messages or Ro. Never present it as a source for deciding whether to travel or whether care is open.
 
@@ -169,7 +169,7 @@ Keep the provider behind one server module so it can be replaced without touchin
 
 ### Fit with the existing renderer
 
-- Add a pure src/world/weather.ts for the weather state, easing, freshness and precedence rules, tested like season.ts and sky.ts. Keep seasonOn, solarTimes and skyAt unchanged. Apply weather to their results as a separate step.
+- Add a pure src/world/weather.ts for the weather state, easing, freshness and precedence rules, tested like season.ts and sky.ts. Keep the solar clock and sky calculations; seasonOn supplies zero snow and weatherScene supplies the live weather amount. Apply weather to their results as a separate step.
 - The render state’s last vec4 (renderState.ts, slot 9) carries door and three unused values. Use those for cloud, wetness and wind. Keep RENDER_STATE_LENGTH at 40 and update the shader defines and comments in the same change.
 - Dim direct sun for cloud **in the shader light calculation**, not by lowering sky.sunIntensity. The sconce, string-light glow and motes read that value, so lowering it would switch on the porch light at noon.
 - Fog adjusts the existing fog color and range. Preserve door and sign contrast at 90–100% of the walk.
@@ -188,7 +188,7 @@ Both recommendations accepted 31 December 2026 (§13, Revision 12).
 | ID | Question | Recommendation |
 |---|---|---|
 | W1 | Which weather source? | National Weather Service. Also supply the contact email to put in the required User-Agent |
-| W2 | In winter, flakes currently drift down every day from December to mid-March. Should they fall only when it is really snowing? | Yes whenever a fresh reading exists. Snow lying on the yard stays on its calendar. This changes a look the owner approved, so show her |
+| W2 | In winter, flakes currently drift down every day from December to mid-March. Should they fall only when it is really snowing? | Superseded 2027-01-02: both falling and lying snow follow live weather only; no date-based snow or snowfall fallback. |
 
 ## 07 · Light and small discoveries
 
@@ -254,7 +254,7 @@ Use the common checks in §11 at each phase. Every row ends with a review stop. 
 | 5 · Grow the landscape | Terrain, steps, grass edges, beds, shrubs, flowers and melt masks. | Four garden states, continuous walk in both directions, unobstructed signs, cleared paths and no floating roots or snow. |
 | 6 · Open the home | Add shallow rooms, rainbow, reflections, curtain and entry reveal. Review door transition and fallback. | Verify open and closed windows independently of sunlight, missing photo, daylight and dark login using tap, click and keyboard. |
 | 7 · Compose the journey | Refine framing only where comparisons justify it. Add chalk, wind and quiet discoveries. | Five beats on desktop and phone, no hold, no competing movement, predictable chalk aging, reduced-motion pass. |
-| 7W · Bring in the weather | §06A in full: weather.ts, server module, lab parameter, sky, rain, snowfall, fog, wetness and wind. Mostly code, so Chris may authorize it any time after Phase 0. Recheck its look after Phases 2, 5 and 7. | W1 and W2 answered. Station confirmed from real readings. Every state reviewed at noon, dusk and night in two seasons. With no reading, output equals the pre-weather yard. Failure, stale and slow-response tests, no lightning, measured chunk size and phone frame time, nothing public in the production build. |
+| 7W · Bring in the weather | §06A in full: weather.ts, server module, lab parameter, sky, rain, snowfall, fog, wetness and wind. Mostly code, so Chris may authorize it any time after Phase 0. Recheck its look after Phases 2, 5 and 7. | W1 and W2 answered. Station confirmed from real readings. Every state reviewed at noon, dusk and night in two seasons. With no reading, the yard is snow-free and follows the remaining calendar controls. Failure, stale and slow-response tests, no lightning, measured chunk size and phone frame time, nothing public in the production build. |
 | 8 · Review the year | Tune transitions with fixed lab dates and the real clock. Check lighting, materials, vegetation and motion together. | Complete §11 seasonal evidence, including boundary days, winter night and summer dusk. No unapproved calendar change. |
 | 9 · Qualify for release | Profile the complete candidate, optimize measured bottlenecks and run the full regression matrix. Compare a privately built release candidate with live defaults. | All budgets, cold/warm recordings, physical Safari, desktop, accessibility, fallback and isolation evidence. Document unresolved limitations. |
 | 10 · Owner review | Present matched old/new views and the working candidate, asset rights, QA results, release diff and recovery procedure. | Owner reviews on her phone. Record explicit acceptance and separate release authorization. No automatic production switch, commit or deployment. |
@@ -289,15 +289,15 @@ For each representative date below, capture matching original and candidate view
 
 | Eastern date | Time | Check |
 |---|---|---|
-| Mar 1 | Solar noon | Uneven melt, dormant bed, exposed wood and cleared walk |
+| Mar 1 | Solar noon | Snow-free dormant bed, exposed wood and cleared walk; separately review live snowfall |
 | Apr 25 | Morning | Blossom peak, emerging red leaves, garden growth and petals |
 | Jul 15 | Noon and after sunset | Burgundy canopy, layered shade, full bed, chalk and fireflies after dark |
 | Oct 15 | Late afternoon | Scarlet maple, warm background foliage and long shadows |
 | Nov 21 | Morning | Exposed forks, sparse canopy, dormant garden and fallen leaves |
-| Dec 15 | Dusk | Partial snow and lights following physical branches and trim |
+| Dec 15 | Dusk | Snow-free or weather-driven partial snow, and lights following physical branches and trim |
 | Jan 15 | Predawn and noon | Full winter structure, no decorative lights, legible welcome and independent porch light |
 
-Test day before, on and after every §06 ramp endpoint, especially Dec 1, Jan 6–7 and Feb 15. Include leap day, year rollover, both DST changes and a suspended tab crossing midnight. Verify rising and falling values numerically. Check that the calendar does not replay a full year on scroll. Compare operational states at identical lighting in the lab. Exercise closure and early-close resolver tests without changing live records.
+Test day before, on and after every §06 ramp endpoint, especially Dec 1, Jan 6-7, and the one-time Jan 2-6, 2027 takedown. Include leap day, year rollover, both DST changes and a suspended tab crossing midnight. Verify rising and falling values numerically. Check that the calendar does not replay a full year on scroll. Compare operational states at identical lighting in the lab. Exercise closure and early-close resolver tests without changing live records.
 
 **Weather evidence.** Capture every §06A state at the street and doorstep on desktop and portrait phone, at noon and after dark, on Jul 15 and Jan 15. Add rain on Nov 21 and Apr 25. Confirm both signs, the door and the rainbow are readable in the heaviest rain and thickest fog, and that the porch light stays off at an overcast noon. Test the 90-minute limit, DST, tab resume, a malformed response, an unknown condition, a timeout and a reading that arrives mid-walk. Automated tests use recorded real provider responses and never call the live service.
 
@@ -327,7 +327,17 @@ Stop release for blank canvas, broken login, missing plain fallback, unreadable 
 
 ## 13 · Living handoff
 
-**Current phase** - Release candidate. The upgraded Yard has taken the first yard's place in the code. It goes live only when Chris pushes. **Next action** - Chris tries it on a real iPhone over his own network (Revision 13), sets WEATHER_CONTACT in Vercel, and decides. The full-year review (Phase 8) and the owner's sign-off (Phase 10) have not been done.
+**Current phase** - Live Yard follow-up (Revision 14). The owner confirms live weather is working. Snow and decorative lights have been adjusted locally; the changes go live only when Chris pushes. **Next action** - Restore the declared Playwright installation, rerun the full checks, and review on desktop and physical iPhone Safari. The full-year review (Phase 8) and the owner's sign-off (Phase 10) have not been done.
+
+**Revision 14 - 2027-01-02 - Live snow only and early string-light takedown**
+
+Chris requested that snow appear only through the live weather and that the decorative lights come down now. The calendar no longer supplies snow or flakes. The existing live-weather easing drives the snow masks, including roof, ground and branches, from the observed snowfall intensity. This does not measure real snow depth or retain accumulation after snowfall ends. No new provider, endpoint, dependency, asset, database or deployment. The recurring Dec 1-Jan 6 light schedule remains; Jan 2-6, 2027 is the sole exception. The independent porch light remains unchanged.
+
+Starting at 4adde5a, clean working tree. Modified src/world/{season,particles,renderer,types,weather,weatherLook}.ts, tests/{worldSeason,worldParticles,worldStringLights,worldWeatherLook}.test.ts, e2e/yard.spec.ts and this blueprint. No files deleted. Existing snow geometry and shaders retained.
+
+Checks: npm test 580/580, exit 0. Targeted ESLint over the changed runtime and unit test files and tsc --noEmit for app, API, test and scripts configs each exit 0. Full npm run lint (1429 errors), npm run typecheck (exit 2), npm run build (exit 2), and npm run test:e2e (exit 1) blocked by missing declared @playwright/test in local node_modules; browser test execution and iPhone Safari remain unverified. Direct Vite production bundling succeeded for diagnostic sizing, with only the two known upstream zod warnings. npm run budget exit 1: entry 105.5/100.7, CSS 11.1/11.0, world 23.6/23.4 kB. A read-only HEAD baseline build with the same Windows toolchain was already over all three caps: world 23,554 bytes before versus 23,551 after, entry 105,509 versus 105,503, CSS 11,050 unchanged. No budget changes.
+
+Next action: restore the declared Playwright installation, rerun full validation and review the actual desktop and iPhone Safari views before Chris commits and pushes. No Git mutation or deploy. The release gate remains open.
 
 **Revision 13 - 2026-12-31 - The swap**
 

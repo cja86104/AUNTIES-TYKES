@@ -23,10 +23,10 @@ void describe('particleCounts', () => {
     assert.equal(c.snow, 0)
   })
 
-  void it('mid January: snow and no leaves', () => {
+  void it('mid January: no calendar-driven flakes and no leaves', () => {
     const { season, sky } = at('2027-01-15', 720)
     const c = particleCounts(season, sky, 'high')
-    assert.ok(c.snow > 0)
+    assert.equal(c.snow, 0)
     assert.equal(c.leaf, 0)
   })
 

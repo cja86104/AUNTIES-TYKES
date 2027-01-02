@@ -51,14 +51,16 @@ export function seasonOn(date: string): SeasonState {
   // Full canopy until 10-25, bare by 12-01; bare until 04-10, full by 05-10.
   const leaf = day < at(7, 1) ? ramp(day, at(4, 10), at(5, 10)) : 1 - ramp(day, at(10, 25), at(12, 1))
 
-  // Settles from 12-01 to 12-21, lies through 02-15, melts by 03-15.
-  const snow = day < at(7, 1) ? 1 - ramp(day, at(2, 15), at(3, 15)) : ramp(day, at(12, 1), at(12, 21))
+  // Only live weather can add snow; a calendar date never establishes snow cover.
+  const snow = 0
 
   // A triangle peaking on 04-25.
   const blossom = day <= at(4, 25) ? ramp(day, at(4, 10), at(4, 25)) : 1 - ramp(day, at(4, 25), at(5, 10))
 
   // The string lights: up 12-01, down after 01-06 (the owner's call, 2026-12-09).
-  const lights = day >= at(12, 1) || day <= at(1, 6) ? 1 : 0
+  // Owner requested an early takedown for the 2026–27 season on Jan 2.
+  const earlyTakedown = year === 2027 && day >= at(1, 2) && day <= at(1, 6)
+  const lights = !earlyTakedown && (day >= at(12, 1) || day <= at(1, 6)) ? 1 : 0
 
   let name: SeasonName = 'winter'
   if (day >= at(12, 21)) name = 'winter'

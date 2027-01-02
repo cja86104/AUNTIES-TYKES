@@ -24,8 +24,12 @@ const near = (point: Vec3, reach: number) => bulbs.filter((b) => Math.hypot(b.at
 
 void describe('the lights season', () => {
   void it('is up from 12-01 through 01-06 and down otherwise', () => {
-    for (const date of ['2026-12-01', '2026-12-09', '2026-12-31', '2027-01-01', '2027-01-06']) assert.equal(seasonOn(date).lights, 1, date)
+    for (const date of ['2026-12-01', '2026-12-09', '2026-12-31', '2027-01-01', '2027-12-01', '2028-01-06']) assert.equal(seasonOn(date).lights, 1, date)
     for (const date of ['2026-11-30', '2027-01-07', '2027-02-14', '2027-07-04', '2026-10-31']) assert.equal(seasonOn(date).lights, 0, date)
+  })
+
+  void it('honors the one-time early takedown from Jan 2 through Jan 6, 2027', () => {
+    for (let day = 2; day <= 6; day += 1) assert.equal(seasonOn(`2027-01-0${day}`).lights, 0)
   })
 })
 

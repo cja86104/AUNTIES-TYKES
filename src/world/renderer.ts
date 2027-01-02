@@ -32,7 +32,7 @@ import {
   SKY_FRAGMENT,
   SKY_VERTEX,
 } from './shaders.ts'
-import { breezeFor, falling, fogFor, weatherSky } from './weatherLook.ts'
+import { breezeFor, falling, fogFor, weatherScene } from './weatherLook.ts'
 import { SHADOW_SIZE, shadowMatrix, shadowStale, shadowStrength, sunOf } from './shadow.ts'
 
 export interface ParticleBatch {
@@ -296,7 +296,7 @@ export function createWorldRenderer(canvas: HTMLCanvasElement, tier: Tier, { tod
     const next = weather.at(Date.now())
     if (calendar === null || (!changed && next === shown)) return
     shown = next
-    state = packRenderState({ ...calendar, sky: weatherSky(calendar.sky, shown) })
+    state = packRenderState(weatherScene(calendar, shown))
     state[WEATHER_SLOT.cloud] = shown.cloud
     state[WEATHER_SLOT.wet] = shown.wet
     state[WEATHER_SLOT.wind] = shown.wind

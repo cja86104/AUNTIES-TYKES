@@ -29,11 +29,11 @@ export interface SeasonState {
   leaf: number
   /** How far the canopy has turned from green to autumn colors. */
   turn: number
-  /** How much snow lies on the roof, branches and ground. */
+  /** Visual snow coverage on the roof, branches and ground; supplied by live weather. */
   snow: number
   /** Spring blossom on the tree. */
   blossom: number
-  /** The string lights on the house, the tree, the bushes and the sign: 1 from 12-01 through 01-06, otherwise 0. */
+  /** The string lights on the house, the tree, the bushes and the sign: 1 from 12-01 through 01-06, except an owner-requested early takedown. */
   lights: number
 }
 

@@ -22,7 +22,7 @@ export function particleCounts(season: SeasonState, sky: SkyState, tier: Tier): 
     // Leaves fall while a turned canopy is still on the tree.
     leaf: season.leaf > 0 && season.turn > 0.3 ? budget * 0.3 * season.turn * Math.min(1, season.leaf * 2 + 0.2) : 0,
     petal: budget * 0.25 * season.blossom,
-    snow: season.snow > 0.05 ? budget * 0.6 * season.snow : 0,
+    snow: 0, // Falling snow is drawn only by the live-weather pass.
     mote: budget * 0.06 * sky.sunIntensity,
     firefly: season.name === 'summer' ? budget * 0.2 * sky.stars : 0,
   }

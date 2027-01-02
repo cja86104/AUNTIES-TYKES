@@ -12,7 +12,7 @@
 export interface Weather {
   cloud: number
   rain: number
-  /** Snow falling now. What lies on the ground is the calendar's (season.ts). */
+  /** Snow falling now, also used as a visual snow-cover proxy, not measured depth. */
   snow: number
   fog: number
   wind: number

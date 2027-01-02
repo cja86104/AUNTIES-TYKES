@@ -29,14 +29,11 @@ void describe('seasonOn', () => {
     near(seasonOn('2026-10-03').turn, 11 / 23, '10-03')
   })
 
-  void it('snow settles in December and melts by mid March', () => {
-    near(seasonOn('2026-12-11').snow, 0.5, '12-11')
-    const solstice = seasonOn('2026-12-21')
-    assert.equal(solstice.name, 'winter')
-    near(solstice.snow, 1, '12-21')
-    near(seasonOn('2027-02-15').snow, 1, '02-15')
-    near(seasonOn('2027-03-01').snow, 0.5, '03-01')
-    near(seasonOn('2027-03-15').snow, 0, '03-15')
+  void it('never adds snow based on the calendar, even in winter', () => {
+    for (const date of ['2026-12-11', '2026-12-21', '2027-01-02', '2027-02-15', '2027-03-01', '2027-03-15']) {
+      near(seasonOn(date).snow, 0, date)
+    }
+    assert.equal(seasonOn('2026-12-21').name, 'winter')
   })
 
   void it('spring: leaves return and the tree blossoms', () => {
