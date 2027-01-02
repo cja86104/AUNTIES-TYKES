@@ -327,7 +327,15 @@ Stop release for blank canvas, broken login, missing plain fallback, unreadable 
 
 ## 13 · Living handoff
 
-**Current phase** - Live Yard follow-up (Revision 15). Carport lap edges repaired locally after Chris's screenshot showed the wall looking flat in overcast weather. **Next action** - Chris reviews the siding, restores the missing accessibility dependency and matching Chromium test browser, and runs the full checks and physical iPhone Safari review before release. The full-year review (Phase 8) and the owner's sign-off (Phase 10) have not been done.
+**Current phase** - Live Yard follow-up (Revision 16). Carport braces turned the right way round, after the lap edges in Revision 15. **Next action** - Chris reviews the braces, restores the missing accessibility dependency and matching Chromium test browser, and runs the full checks and physical iPhone Safari review before release. The full-year review (Phase 8) and the owner's sign-off (Phase 10) have not been done.
+
+**Revision 16 - 2027-01-02 - Carport braces**
+
+Starting at 3472476, clean working tree. A visitor pointed out that the carport braces looked short and unfinished. All three were modelled backwards: each started at the top of its post and ran down into open air. Turned each one half a turn in place, so its foot is in the post and its head is in the beam. Same size and color. Chris then spotted that the middle post was braced on one side only, so it gained a fourth, matching brace toward the back: each opening between posts is now braced at both ends.
+
+Changed in src/world/art/architecture.bin itself: the x and z positions and normals of the 72 original brace vertices in the "Carport gable" group, and 24 vertices (12 triangles) added for the fourth. Every other vertex and triangle is unchanged. Manifest updated, src/world/yard.bin rebuilt with npm run yard:bake (51,478 vertices, 251,852 bytes). New test in tests/worldArt.test.ts checks that all four braces meet their post and the beam; the architecture index fingerprint there was updated for the added brace.
+
+**The private Blender master (architecture.blend and architecture.py, Revision 7) still has the three braces backwards and no fourth.** It was not available here. Fix them there before the next export of this layer; until then a fresh export brings the fault back and the new test fails.
 
 **Revision 15 - 2027-01-02 - Carport siding**
 

@@ -99,6 +99,43 @@ void describe('Phase 3 architectural layer', () => {
     }
   })
 
+  void it('runs every carport brace from its post up into the beam, with no loose end', () => {
+    let start = 0
+    const group = detail.groups.find((entry) => {
+      if (entry.name === 'Carport gable') return true
+      start += entry.vertices
+      return false
+    })
+    assert.ok(group)
+    // The braces are the only boxes here with faces that slope along the beam. A box is 24 vertices.
+    const boxes: { y: number; z: number }[][] = []
+    for (let first = start; first + 24 <= start + group.vertices;) {
+      const rows = Array.from({ length: 24 }, (_, i) => first + i)
+      const sloped = rows.filter((i) => Math.abs(detail.normals[i * 3 + 1] ?? 0) > 0.3 && Math.abs(detail.normals[i * 3 + 2] ?? 0) > 0.3)
+      if (sloped.length === 16) {
+        boxes.push(rows.map((i) => ({ y: detail.positions[i * 3 + 1] ?? NaN, z: detail.positions[i * 3 + 2] ?? NaN })))
+        first += 24
+      } else first += 4
+    }
+    const { front } = YARD_LAYOUT
+    const posts = [-front + 0.2, 0, front + 0.4]
+    const found: string[] = []
+    const beamUnderside = 2.365
+    boxes.forEach((corners, n) => {
+      const heights = corners.map(({ y }) => y)
+      const middle = (Math.min(...heights) + Math.max(...heights)) / 2
+      const foot = corners.filter(({ y }) => y < middle)
+      const head = corners.filter(({ y }) => y > middle)
+      const at = posts.findIndex((z) => foot.every((corner) => Math.abs(corner.z - z) < 0.1))
+      assert.ok(at >= 0, `brace ${n} starts inside a post`)
+      const post = posts[at] ?? NaN
+      assert.ok(head.every(({ y, z }) => y > beamUnderside && Math.abs(z - post) > 0.5), `brace ${n} ends inside the beam, out from the post`)
+      found.push(`${['back', 'middle', 'front'][at]} post toward the ${head.every(({ z }) => z > post) ? 'front' : 'back'}`)
+    })
+    // Each opening between two posts is braced at both of its ends.
+    assert.deepEqual(found.sort(), ['back post toward the front', 'front post toward the back', 'middle post toward the back', 'middle post toward the front'])
+  })
+
   void it('keeps the new roof below the live snow planes and trim clear of the door swing', () => {
     const { height, rise, depth, overhang } = YARD_LAYOUT.house
     for (let i = 0; i < detail.vertexCount; i += 1) {
@@ -411,8 +448,9 @@ void describe('Phase 6 window recesses and entry', () => {
   const full = withEntrance(live, asset, house, grove, garden, interior)
 
   void it('keeps the original architecture indices and fits both delivery caps', () => {
+    // The Phase 3 triangles plus the middle post's second brace (blueprint Revision 16).
     assert.equal(createHash('sha256').update(house.indices).digest('hex'),
-      'b493b04f697d34d79fe6ea07ca96d4c225196151faa174d03cf29ebb62f69686')
+      '0cc07a02f7baf65f86b02726845caf57714e09229363268093077007669e5878')
     const manifest: unknown = JSON.parse(readFileSync(join(FOLDER, 'interior.manifest.json'), 'utf8'))
     assert.ok(manifest && typeof manifest === 'object' && 'groups' in manifest && 'sha256' in manifest)
     assert.deepEqual(interior.groups, manifest.groups)

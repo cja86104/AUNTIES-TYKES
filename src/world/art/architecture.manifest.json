@@ -1,6 +1,6 @@
 {
-  "vertices": 5028,
-  "indices": 7542,
+  "vertices": 5052,
+  "indices": 7578,
   "min": [
     -7.21999979019165,
     0.07000000029802322,
@@ -35,8 +35,8 @@
     },
     {
       "name": "Carport gable",
-      "vertices": 468,
-      "triangles": 234,
+      "vertices": 492,
+      "triangles": 246,
       "tag": "solid",
       "swings": false
     },
@@ -83,8 +83,8 @@
       "swings": false
     }
   ],
-  "sha256": "90a78d5b19784061e294b9a13c1996862eab02a4b0c9cf7f270eca103b6479c1",
-  "gzip": 11937,
+  "sha256": "68b314a0e907e9908d14d2acc5ba9555fc68b6d1b8055e7067d64c7497dd2ab6",
+  "gzip": 11991,
   "blender": "5.3.1",
   "deltaIndices": true
 }
