@@ -3,9 +3,9 @@
  * (blueprint Phase 1), and the other Blender layers after it. Art source: run
  * by the bake only (scripts/yardBake.ts). Pure: it takes the drawn scene as
  * buildYard made it and returns a new one, so the builder is
- * never edited and everything outside the entrance stays exactly as it is.
+ * never edited; the carport siding receives its own offline lap-edge detail.
  */
-import { STRIDE, TAG, type SceneBuffer } from '../geometry.ts'
+import { merge, patch, STRIDE, TAG, type SceneBuffer } from '../geometry.ts'
 import { PALETTE } from '../palette.ts'
 import type { SceneSpec } from '../sceneSpec.ts'
 import { YARD_LAYOUT } from '../scenes/yard.ts'
@@ -62,6 +62,48 @@ function without(buffer: SceneBuffer, drop: readonly boolean[]): { vertices: num
   return { vertices, indices, vertexCount: next }
 }
 
+/**
+ * The exported side courses are present but their horizontal undersides are
+ * edge-on from the walk. Give each interior joint a small downward-facing
+ * bevel like the contact-shaded laps on the front. Derive the joints from
+ * the actual architecture export, not from a second house layout.
+ */
+export function carportLapEdges(architecture: EntranceAsset): SceneBuffer {
+  const wall = YARD_LAYOUT.carport.x0
+  let start = 0
+  const group = architecture.groups.find((entry) => {
+    if (entry.name === 'Lap siding and corner boards') return true
+    start += entry.vertices
+    return false
+  })
+  if (!group) throw new Error('Architecture has no lap siding')
+  const side: Vec3[] = []
+  for (let i = start; i < start + group.vertices; i++) {
+    const [x = NaN, y = NaN, z = NaN] = architecture.positions.subarray(i * 3, i * 3 + 3)
+    const [nx = 0, ny = 0] = architecture.normals.subarray(i * 3, i * 3 + 3)
+    if (x > wall && x < wall + 0.05 && nx > 0.9 && ny > 0.1) side.push([x, y, z])
+  }
+  if (side.length === 0) throw new Error('Architecture has no carport siding faces')
+  const inner = Math.min(...side.map(p => p[0]))
+  const outer = Math.max(...side.map(p => p[0]))
+  const front = Math.max(...side.map(p => p[2]))
+  const back = Math.min(...side.map(p => p[2]))
+  const joints = [...new Set(side.filter(p => p[0] === outer).map(p => p[1]))].sort((a, b) => a - b)
+  if (joints.length < 2 || outer <= inner || front <= back) throw new Error('Invalid carport siding profile')
+  const shade: Rgb = [PALETTE.wall[0] * 0.78, PALETTE.wall[1] * 0.78, PALETTE.wall[2] * 0.78]
+  return merge(joints.slice(1).map((y, i) => {
+    const course = y - (joints[i] ?? y)
+    const height = course * 0.19
+    const foot = inner + (outer - inner) * 0.19 + 0.001
+    const lip = outer + 0.001
+    return {
+      part: patch([[foot, y - height, back], [foot, y - height, front], [lip, y, front], [lip, y, back]],
+        [height, foot - lip, 0], 1, 1),
+      color: shade, tag: TAG.solid, seed: i + 1,
+    }
+  }))
+}
+
 function anchor(asset: EntranceAsset, name: string): Vec3 {
   const at = asset.anchors[name]
   if (at === undefined) throw new Error(`The entrance has no "${name}" anchor`)
@@ -101,6 +143,12 @@ export function withEntrance(yard: SceneSpec, asset: EntranceAsset, architecture
   }
   if (trees) removeTreeBlock(yard.buffer, drop)
   const kept = without(yard.buffer, drop)
+  if (architecture) {
+    const edges = carportLapEdges(architecture)
+    for (const value of edges.vertices) kept.vertices.push(value)
+    for (const index of edges.indices) kept.indices.push(kept.vertexCount + index)
+    kept.vertexCount += edges.vertexCount
+  }
   const layers = architecture ? [asset, architecture] : [asset]
   if (trees) layers.push(trees)
   if (garden) layers.push(garden)

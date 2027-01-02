@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { gzipSync } from 'node:zlib'
 import { decodeEntrance } from '../src/world/art/asset.ts'
-import { CORNER, entranceVertices, withEntrance } from '../src/world/art/entrance.ts'
+import { carportLapEdges, CORNER, entranceVertices, withEntrance } from '../src/world/art/entrance.ts'
 import { STRIDE, TAG } from '../src/world/geometry.ts'
 import { PARTICLE_STRIDE } from '../src/world/particles.ts'
 import { seasonOn } from '../src/world/season.ts'
@@ -53,19 +53,50 @@ void describe('Phase 3 architectural layer', () => {
     assert.equal(detail.indices.length, record.indices)
     assert.ok(gzipSync(file).length + gzipSync(source).length <= 300_000)
     assert.ok(full.buffer.vertexCount <= 60_000)
-    assert.equal(full.buffer.vertexCount, yard.buffer.vertexCount + detail.vertexCount)
+    assert.equal(full.buffer.vertexCount, yard.buffer.vertexCount + detail.vertexCount + carportLapEdges(detail).vertexCount)
   })
 
   void it('keeps the approved entry, seasonal geometry and attachments intact', () => {
     const { buffer, ...bindings } = full
     assert.deepEqual({ ...bindings, buffer: yard.buffer }, yard)
-    assert.deepEqual(buffer.vertices.subarray(0, yard.buffer.vertices.length), yard.buffer.vertices)
-    assert.deepEqual(buffer.indices.subarray(0, yard.buffer.indices.length), yard.buffer.indices)
+    const edges = carportLapEdges(detail)
+    const drawnVertices = yard.buffer.vertexCount - asset.vertexCount
+    const drawnIndices = yard.buffer.indices.length - asset.indices.length
+    const start = drawnVertices * STRIDE
+    const end = start + edges.vertices.length
+    assert.deepEqual(buffer.vertices.subarray(0, start), yard.buffer.vertices.subarray(0, start))
+    assert.deepEqual(buffer.indices.subarray(0, drawnIndices), yard.buffer.indices.subarray(0, drawnIndices))
+    assert.deepEqual(buffer.vertices.subarray(start, end), edges.vertices)
+    assert.deepEqual(buffer.vertices.subarray(end, end + asset.vertexCount * STRIDE), yard.buffer.vertices.subarray(start))
+    edges.indices.forEach((index, i) => {
+      assert.equal(buffer.indices[drawnIndices + i], index + drawnVertices)
+    })
+    asset.indices.forEach((index, i) => {
+      assert.equal(buffer.indices[drawnIndices + edges.indices.length + i], index + drawnVertices + edges.vertexCount)
+    })
     assert.ok(detail.tags.every((tag) => tag === TAG.solid))
     assert.ok(buffer.vertices.every(Number.isFinite))
     detail.indices.forEach((index, i) => {
-      assert.equal(buffer.indices[yard.buffer.indices.length + i], index + yard.buffer.vertexCount)
+      assert.equal(buffer.indices[yard.buffer.indices.length + edges.indices.length + i], index + yard.buffer.vertexCount + edges.vertexCount)
     })
+  })
+
+  void it('gives every interior carport lap a visible bevel across the full side wall', () => {
+    const { vertices, vertexCount, indices } = carportLapEdges(detail)
+    assert.equal(vertexCount, 15 * 4)
+    assert.equal(indices.length, 15 * 6)
+    const wall = YARD_LAYOUT.carport.x0
+    for (let i = 0; i < vertexCount; i += 4) {
+      const face = Array.from({ length: 4 }, (_, j) => vertices.subarray((i + j) * STRIDE, (i + j + 1) * STRIDE))
+      const ys = face.map(v => v[1] ?? NaN)
+      const zs = face.map(v => v[2] ?? NaN)
+      const expectedTop = 0.25 + 0.142 * (i / 4 + 1)
+      assert.ok(Math.abs(Math.max(...ys) - expectedTop) < 0.001)
+      assert.ok(Math.max(...ys) - Math.min(...ys) > 0.02)
+      assert.ok(Math.min(...zs) < -3.48 && Math.max(...zs) > 3.48)
+      assert.ok(face.every(v => (v[0] ?? 0) > wall && (v[0] ?? 0) < wall + 0.05))
+      assert.ok(face.every(v => (v[3] ?? 0) > 0.5 && (v[4] ?? 0) < -0.5 && v[9] === TAG.solid))
+    }
   })
 
   void it('keeps the new roof below the live snow planes and trim clear of the door swing', () => {

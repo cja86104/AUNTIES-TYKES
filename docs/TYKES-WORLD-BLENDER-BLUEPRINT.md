@@ -327,7 +327,15 @@ Stop release for blank canvas, broken login, missing plain fallback, unreadable 
 
 ## 13 · Living handoff
 
-**Current phase** - Live Yard follow-up (Revision 14). The owner confirms live weather is working. Snow and decorative lights have been adjusted locally; the changes go live only when Chris pushes. **Next action** - Restore the declared Playwright installation, rerun the full checks, and review on desktop and physical iPhone Safari. The full-year review (Phase 8) and the owner's sign-off (Phase 10) have not been done.
+**Current phase** - Live Yard follow-up (Revision 15). Carport lap edges repaired locally after Chris's screenshot showed the wall looking flat in overcast weather. **Next action** - Chris reviews the siding, restores the missing accessibility dependency and matching Chromium test browser, and runs the full checks and physical iPhone Safari review before release. The full-year review (Phase 8) and the owner's sign-off (Phase 10) have not been done.
+
+**Revision 15 - 2027-01-02 - Carport siding**
+
+Starting at 7c98466, clean working tree. The existing architecture export already has 16 sloped side-wall courses, but the identical face shading and horizontal undersides disappear under diffuse light and near eye level. Added 15 downward-facing beveled lap joints, positioned from the actual decoded side-wall course endpoints, through the offline assembly in src/world/art/entrance.ts. Existing architecture.bin, all Blender masters, front siding, carport posts, shadow shaders, weather and independent porch light untouched. No change to address/privacy, portal or database code. Rebuilt src/world/yard.bin with npm run yard:bake; added regression coverage in tests/worldArt.test.ts. No files deleted. Total 51,454 vertices and 251,803 bytes (+60 vertices, +458 bytes), below 60,000 and 300,000. No new draw call or runtime dependency.
+
+Verified 581/581 unit tests, including all 15 joints, preserved source indices/geometry, and exact baked-file round trip. Targeted ESLint and app/API/test/scripts TypeScript checks exit 0. Full lint remains at 23 errors in e2e/landing.spec.ts because the declared @axe-core/playwright is missing; npm run typecheck and npm run build exit 2 for that missing package. Direct Vite bundling succeeds with only the two documented zod warnings. Budget exits 1 on the same pre-existing entry script 105.5/100.7, CSS 11.1/11.0 and world 23.6/23.4 kB caps. No limits changed.
+
+Visual review: desktop 1440x900 and phone 390x844 at the walk start, Jan 2 noon, overcast (e2e/screenshots/carport-siding-desktop.png and carport-siding-phone.png, ignored local review captures). Used installed Chromium 160.0.8195.19 as supplementary evidence, not the missing pinned test browser. Both captured the joints, one context and zero GL or page errors. Pinned Playwright test execution still blocked by missing Chromium 1255; physical iPhone Safari unverified. A prior roof pixel test still assumes January calendar snow; update and verify that test in a separate validation pass. No Git mutation or deployment.
 
 **Revision 14 - 2027-01-02 - Live snow only and early string-light takedown**
 
