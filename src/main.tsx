@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { useStore } from './store/useStore'
+import { startAnalytics } from './lib/startAnalytics'
 import './index.css'
 import './i18n'
 
@@ -26,3 +27,5 @@ ReactDOM.createRoot(rootElement).render(
     </QueryClientProvider>
   </React.StrictMode>,
 )
+
+if (import.meta.env.PROD) startAnalytics()

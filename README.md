@@ -104,6 +104,14 @@ supabase/
 
 Deploys to Vercel. `vercel.json` rewrites all routes to `index.html` so client-side routing resolves on hard refresh and deep links.
 
+### Vercel Web Analytics
+
+In the Vercel project dashboard, open **Analytics** and enable Web Analytics, then redeploy. The production HTTPS site uses Vercel's script integration without an additional npm dependency. If the dashboard provides a project-specific script URL instead of `/_vercel/insights/script.js`, set `VITE_VERCEL_ANALYTICS_SCRIPT_PATH` to that same-origin script pathname in the Vercel build environment before deploying.
+
+Only home, contact and parent-portal-guide page views are allowed. Enrollment, login, admin and parent routes are excluded, including direct visits. The event filter removes URL queries and fragments, blocks custom events, and stops tracking when the visitor leaves the marketing routes in the same document. The origin-only referrer policy also avoids transmitting internal route details in HTTP referrers.
+
+After deployment, visit a marketing page and confirm that the script and page-view request succeed in the browser Network panel, then check the Vercel Analytics dashboard. Confirm that direct visits to the private routes do not load the script.
+
 The site is currently **not indexed by search engines** on purpose (`SEARCH_INDEXABLE = false` in `src/lib/config.ts`, plus a hard `Disallow: /` in `public/robots.txt`) until the real business phone, email, and hours replace the seeded `TBD — add before launch` placeholders. See `.claude/LAUNCH-CHECKLIST.md` for the full pre-launch checklist.
 
 ## License

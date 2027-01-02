@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useLayoutEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 
@@ -8,6 +8,7 @@ import ParentLayout from './layouts/ParentLayout'
 import { RequireRole } from './components/ProtectedRoute'
 import ToastHost from './components/ToastHost'
 import RouteMeta from './components/RouteMeta'
+import { noteAnalyticsRoute } from './lib/startAnalytics'
 
 // The landing page is eager so the first paint never waits on a chunk.
 import Home from './pages/public/Home'
@@ -68,6 +69,9 @@ function RouteFallback() {
 
 function AnimatedRoutes() {
   const location = useLocation()
+  useLayoutEffect(() => {
+    if (import.meta.env.PROD) noteAnalyticsRoute(location.pathname)
+  }, [location.pathname])
   return (
     <Suspense fallback={<RouteFallback />}>
       <AnimatePresence mode="wait" initial={false}>
